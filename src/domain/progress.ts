@@ -1,6 +1,6 @@
 import type { GuideDocument, PlaySession, ProgressEvent } from './model';
 import { stableId, unique } from './model';
-import { getOrderedFlowEdges } from './graphOrder';
+import { getGraphIndex, getOrderedFlowEdges } from './graphOrder';
 
 export type AdvanceResult =
   | { status: 'advanced' | 'finished'; session: PlaySession }
@@ -66,6 +66,7 @@ export function rollbackProgress(session: PlaySession, graph: GuideDocument, now
 }
 
 export function replayHistory(session: PlaySession, graph: GuideDocument): PlaySession {
+  const nodes = getGraphIndex(graph).nodes;
   let currentNodeId: string | undefined;
   const visited: string[] = [];
   const chosen: string[] = [];
@@ -74,7 +75,7 @@ export function replayHistory(session: PlaySession, graph: GuideDocument): PlayS
     if (event.type === 'start') currentNodeId = event.nodeId;
     if (event.type === 'advance') {
       visited.push(event.fromNodeId); chosen.push(event.edgeId); currentNodeId = event.toNodeId;
-      if (graph.nodes.find((node) => node.id === event.toNodeId)?.kind === 'ending') endings.push(event.toNodeId);
+      if (nodes.get(event.toNodeId)?.kind === 'ending') endings.push(event.toNodeId);
     }
     if (event.type === 'load') { visited.push(event.fromNodeId); currentNodeId = event.saveNodeId; }
     if (event.type === 'rollback') currentNodeId = event.toNodeId || undefined;

@@ -240,6 +240,42 @@ label { display: grid; gap: 6px; color: var(--color-text-secondary); font-size: 
 .line-text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .line-action { min-width: 26px; min-height: 25px; padding: 2px; opacity: 0; background: transparent; border-color: transparent; }
 .source-line:hover .line-action, .source-line:focus-within .line-action, .line-action:focus-visible { opacity: 1; }
+.source-editor { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.source-help { margin: 0; padding: 8px 14px; font-size: 11px; color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border); }
+.source-edit-area { position: relative; flex: 1; min-height: 0; display: flex; padding-bottom: 78px; }
+.source-edit-area textarea { flex: 1; min-width: 0; height: 100%; resize: none; border: none; border-radius: 0; padding: 12px; margin: 0; font: 13px/24px Consolas, "Microsoft YaHei UI", monospace; tab-size: 4; white-space: pre; overflow: auto; background: transparent; }
+.source-gutter { position: relative; flex: 0 0 58px; overflow: hidden; user-select: none; color: #75849b; background: rgba(15, 23, 42, .4); font: 12px/24px Consolas, monospace; }
+.source-gutter span { position: absolute; left: 0; right: 10px; height: 24px; text-align: right; cursor: pointer; }
+.source-gutter span.selected { color: #93c5fd; }
+.source-editor[data-source-location="historical"] .source-gutter span.selected { color: #fbbf24; }
+.source-sync-notice { padding: 7px 14px; font-size: 11px; line-height: 1.5; color: #fde68a; background: rgba(161, 98, 7, .12); border-bottom: 1px solid rgba(161, 98, 7, .3); }
+.dismissible-notice { display: flex; align-items: center; gap: 12px; }
+.dismissible-notice > span { flex: 1; }
+.dismissible-notice .icon-button { flex-shrink: 0; min-height: 24px; min-width: 24px; padding: 3px; color: #d6b958; }
+.dismissible-notice .icon-button:hover { color: #fef3c7; background: rgba(161, 98, 7, .2); }
+.workspace { min-height: 0; display: flex; flex-direction: column; }
+.workspace > .view-tabs { flex-shrink: 0; }
+.workspace-grid { flex: 1; height: auto; }
+.inspector-lock { display: contents; border: 0; padding: 0; margin: 0; min-width: 0; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.dialog.about-dialog { width: min(410px, 100%); padding: 18px 22px 20px; background: radial-gradient(ellipse at 50% 0, rgba(59, 130, 246, .09), transparent 65%), #141d2e; }
+.about-dialog > header h2 { color: var(--color-text-muted); font-size: 12px; font-weight: 500; }
+.about-hero { display: flex; flex-direction: column; align-items: center; padding: 18px 0 14px; }
+.about-logo { display: grid; place-items: center; width: 76px; height: 76px; margin-bottom: 15px; border: 1px solid #c8d6e3; border-radius: 21px; background: linear-gradient(145deg, #e9f0f7, #c8d7e7); box-shadow: 0 12px 30px rgba(0, 0, 0, .16), inset 0 1px rgba(255, 255, 255, .45); }
+.about-logo img { width: 60px; height: 60px; }
+.about-hero h3 { margin: 0 0 10px; font-size: 28px; font-weight: 650; letter-spacing: -.8px; line-height: 1.2; }
+.about-version { padding: 3px 9px; color: #a8bed7; border: 1px solid rgba(148, 163, 184, .16); border-radius: 99px; background: rgba(148, 163, 184, .06); font-size: 11px; }
+.about-dialog .about-description { margin: 0 0 25px; color: #98a9be; font-size: 12px; font-weight: 400; line-height: 1.9; text-align: center; }
+.about-footer { padding-top: 18px; border-top: 1px solid var(--color-border); }
+.about-dialog .about-github { width: 100%; min-height: 41px; padding: 10px 13px; border-radius: 9px; font-size: 12px; background: rgba(148, 163, 184, .06); border-color: rgba(148, 163, 184, .19); }
+.about-github span { flex: 1; text-align: left; }
+.about-github > svg:last-child { color: #7389a4; }
+.about-dialog .about-update-note { margin: 13px 0 0; color: #718299; font-size: 10px; font-weight: 400; line-height: 1.7; text-align: center; }
+.about-error { padding: 8px 0 0; }
+.about-dialog .about-error p { color: #fca5a5; }
+.about-error input { font-size: 11px; font-weight: 400; }
+.save-state.waiting, .save-state.modified { color: #fde68a; }
+.topbar button:active:not(:disabled) { transform: translateY(1px); }
 
 .statusbar { position: fixed; z-index: 30; left: calc(var(--sidebar-width) + 14px); right: calc(var(--inspector-width) + 14px); bottom: 10px; width: min(760px, calc(100vw - var(--sidebar-width) - var(--inspector-width) - 28px)); min-height: 54px; margin: auto; padding: 7px 8px 7px 13px; display: flex; align-items: center; justify-content: space-between; gap: 14px; color: var(--color-text-secondary); background: rgba(15, 23, 42, 0.64); border: 1px solid rgba(148, 163, 184, 0.3); border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28), inset 0 1px rgba(255, 255, 255, 0.05); backdrop-filter: blur(16px) saturate(125%); transition: left var(--transition-layout), width var(--transition-layout); }
 .progress-copy { min-width: 90px; max-width: min(36vw, 430px); flex: 1; display: grid; gap: 2px; }
@@ -270,7 +306,7 @@ label { display: grid; gap: 6px; color: var(--color-text-secondary); font-size: 
 .export-options small { color: var(--color-text-muted); line-height: 1.4; }
 .export-pending { display: block; margin-top: 10px; color: var(--color-text-secondary); font-size: 11px; }
 .diagnostics-backdrop { z-index: 110; }
-.diagnostics-panel { width: min(720px, 100%); max-height: min(720px, calc(100vh - 40px)); display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; overflow: hidden; background: rgba(23, 32, 51, 0.96); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-dialog); backdrop-filter: blur(14px); }
+.diagnostics-panel { width: min(720px, 100%); max-height: min(720px, calc(100vh - 40px)); display: flex; flex-direction: column; overflow: hidden; background: rgba(23, 32, 51, 0.96); border: 1px solid var(--color-border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-dialog); backdrop-filter: blur(14px); }
 .diagnostics-panel > header, .diagnostics-panel > footer { padding: 13px 15px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
 .diagnostics-panel > header { border-bottom: 1px solid var(--color-border); }
 .diagnostics-panel h2 { margin: 0; font-size: 16px; }

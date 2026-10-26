@@ -1,0 +1,18 @@
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const packageJson = JSON.parse(read('package.json'));
+const tauri = JSON.parse(read('src-tauri/tauri.conf.json'));
+const cargo = read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)?.[1];
+const packageLock = JSON.parse(read('package-lock.json'));
+const cargoLock = read('src-tauri/Cargo.lock').match(/\nname = "galnavi"\r?\nversion = "([^"]+)"/)?.[1];
+assert.equal(packageJson.version, tauri.version, 'package/Tauri version mismatch');
+assert.equal(packageJson.version, cargo, 'package/Cargo version mismatch');
+assert.equal(packageJson.version, packageLock.version, 'package/npm lock version mismatch');
+assert.equal(packageJson.version, packageLock.packages[''].version, 'package/npm root package version mismatch');
+assert.equal(packageJson.version, cargoLock, 'package/Cargo lock version mismatch');
+assert.equal(tauri.identifier, 'com.galnavi.desktop', 'Changing the identifier changes the user data directory');
+assert.equal(tauri.bundle.windows.allowDowngrades, false, 'Installer downgrades are unsupported');
+assert.equal(read('project-url.txt').trim(), 'https://github.com/Nauth1z/GalNavi');
+for (const group of ['dependencies', 'devDependencies']) for (const version of Object.values(packageJson[group])) assert.notEqual(version, 'latest');
+console.log(`Application versions agree: ${packageJson.version}; data schema is maintained independently.`);

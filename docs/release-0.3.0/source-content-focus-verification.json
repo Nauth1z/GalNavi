@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "checks": [
+    "original step text changed to SAVE 7 while its card remains a step",
+    "node label updates and deletion marker appear without reparsing",
+    "edit mode centers selected node after graph re-entry despite older focus request",
+    "play mode centers progress position rather than inspected node",
+    "advance and rollback center actual current position",
+    "sidebar resizing keeps target centered",
+    "actual node rectangle center within 3 CSS pixels of canvas center",
+    "prefers-reduced-motion respected"
+  ],
+  "screenshots": [
+    "node-content-sync.png",
+    "edit-focus.png",
+    "play-focus.png"
+  ]
+}

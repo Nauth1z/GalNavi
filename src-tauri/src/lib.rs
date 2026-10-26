@@ -1,14 +1,10 @@
-use std::{fs, io::Write, path::{Path, PathBuf}};
+mod storage;
+use std::{collections::BTreeSet, fs, path::{Path, PathBuf}, sync::Mutex};
 use tauri::Manager;
+use tauri_plugin_opener::OpenerExt;
+use storage::{atomic_write, validate_id as validate_project_id, MAX_IMPORT_SIZE};
 
-const MAX_IMPORT_SIZE: u64 = 10 * 1024 * 1024;
-
-fn validate_project_id(project_id: &str) -> Result<(), String> {
-    if project_id.is_empty() || project_id.len() > 100 || !project_id.chars().all(|value| value.is_ascii_alphanumeric() || matches!(value, '-' | '_')) {
-        return Err("项目 ID 不合法".into());
-    }
-    Ok(())
-}
+static PROJECT_IO: Mutex<()> = Mutex::new(());
 
 fn projects_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = app.path().app_data_dir().map_err(|error| format!("无法确定应用数据目录：{error}"))?.join("projects");
@@ -16,72 +12,81 @@ fn projects_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn atomic_write(target: &Path, contents: &[u8]) -> Result<(), String> {
-    let extension = target.extension().and_then(|value| value.to_str()).unwrap_or("json");
-    let temporary = target.with_extension(format!("{extension}.tmp"));
-    let backup = target.with_extension(format!("{extension}.bak"));
-    let mut file = fs::File::create(&temporary).map_err(|error| format!("无法创建临时文件：{error}"))?;
-    file.write_all(contents).and_then(|_| file.sync_all()).map_err(|error| format!("无法写入临时文件：{error}"))?;
-    if backup.exists() { fs::remove_file(&backup).map_err(|error| format!("无法轮换备份：{error}"))?; }
-    if target.exists() { fs::rename(target, &backup).map_err(|error| format!("无法创建备份：{error}"))?; }
-    if let Err(error) = fs::rename(&temporary, target) {
-        if backup.exists() { let _ = fs::rename(&backup, target); }
-        return Err(format!("无法替换项目文件：{error}"));
-    }
-    Ok(())
-}
-
 #[tauri::command]
 fn save_project(app: tauri::AppHandle, project_id: String, contents: String) -> Result<(), String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
     validate_project_id(&project_id)?;
-    serde_json::from_str::<serde_json::Value>(&contents).map_err(|_| "拒绝保存无效 JSON".to_string())?;
-    atomic_write(&projects_dir(&app)?.join(format!("{project_id}.json")), contents.as_bytes())
+    let value = storage::validate(&contents)?;
+    if value["id"].as_str() != Some(&project_id) { return Err("项目 ID 与文件不匹配".into()); }
+    atomic_write(&projects_dir(&app)?.join(format!("{project_id}.json")), &contents)
 }
 
 #[tauri::command]
-fn read_project(app: tauri::AppHandle, project_id: String) -> Result<Option<String>, String> {
+fn read_project(app: tauri::AppHandle, project_id: String) -> Result<Option<storage::ReadResult>, String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
     validate_project_id(&project_id)?;
     let target = projects_dir(&app)?.join(format!("{project_id}.json"));
-    let backup = target.with_extension("json.bak");
-    match fs::read_to_string(&target) {
-        Ok(value) if serde_json::from_str::<serde_json::Value>(&value).is_ok() => Ok(Some(value)),
-        _ if backup.exists() => {
-            let value = fs::read_to_string(backup).map_err(|error| format!("项目及备份均无法读取：{error}"))?;
-            if serde_json::from_str::<serde_json::Value>(&value).is_ok() { Ok(Some(value)) } else { Err("项目文件及备份均已损坏".into()) }
-        },
-        _ if target.exists() => Err("项目文件已损坏且没有可用备份".into()),
-        _ => Ok(None),
-    }
+    storage::read_project(&target, true)
 }
 
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ProjectSummary { id: String, title: String, updated_at: f64, node_count: usize, error: Option<String>, notice: Option<String> }
 #[tauri::command]
-fn list_projects(app: tauri::AppHandle) -> Result<Vec<String>, String> {
-    let mut projects = Vec::new();
-    for entry in fs::read_dir(projects_dir(&app)?).map_err(|error| format!("无法列出项目：{error}"))? {
-        let entry = match entry { Ok(value) => value, Err(_) => continue };
-        let path = entry.path();
-        if path.extension().and_then(|value| value.to_str()) != Some("json") { continue; }
-        if let Ok(value) = fs::read_to_string(&path) {
-            if serde_json::from_str::<serde_json::Value>(&value).is_ok() { projects.push(value); continue; }
-        }
-        let backup = path.with_extension("json.bak");
-        if let Ok(value) = fs::read_to_string(backup) {
-            if serde_json::from_str::<serde_json::Value>(&value).is_ok() { projects.push(value); }
+fn list_projects(app: tauri::AppHandle) -> Result<Vec<ProjectSummary>, String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
+    let dir = projects_dir(&app)?; let mut ids = BTreeSet::new();
+    for entry in fs::read_dir(&dir).map_err(|error| format!("无法列出项目：{error}"))? {
+        let name = entry.map_err(|error| format!("无法读取项目条目：{error}"))?.file_name();
+        let name = name.to_string_lossy();
+        if let Some(id) = name.strip_suffix(".json.bak").or_else(|| name.strip_suffix(".json")) {
+            if validate_project_id(id).is_ok() { ids.insert(id.to_string()); }
         }
     }
+    let mut projects = Vec::new();
+    for id in ids {
+        let mut summary = ProjectSummary { title: id.clone(), id: id.clone(), updated_at: 0.0, node_count: 0, error: None, notice: None };
+        match storage::read_project(&dir.join(format!("{id}.json")), false) {
+            Ok(Some(result)) => { let value = storage::validate(&result.contents)?;
+                if value["id"].as_str() != Some(&id) { summary.error = Some("项目 ID 与文件不匹配".into()); }
+                else { summary.title = value["title"].as_str().unwrap_or(&id).into(); summary.updated_at = value["updatedAt"].as_f64().unwrap_or(0.0); summary.node_count = value["guide"]["nodes"].as_array().map_or(0, Vec::len);
+                    if result.recovered { summary.notice = Some("正式文件不可读；打开时将从有效备份恢复".into()); }
+                }
+            },
+            Ok(None) => continue,
+            Err(error) => summary.error = Some(error),
+        }
+        projects.push(summary);
+    }
+    projects.sort_by(|a, b| b.updated_at.total_cmp(&a.updated_at));
     Ok(projects)
 }
 
 #[tauri::command]
 fn delete_project(app: tauri::AppHandle, project_id: String) -> Result<(), String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
     validate_project_id(&project_id)?;
     let target = projects_dir(&app)?.join(format!("{project_id}.json"));
-    let backup = target.with_extension("json.bak");
-    let temporary = target.with_extension("json.tmp");
-    for path in [&target, &backup, &temporary] {
-        if path.exists() { fs::remove_file(path).map_err(|error| format!("无法删除项目文件：{error}"))?; }
+    let prefix = format!("{project_id}.json.");
+    for entry in fs::read_dir(target.parent().ok_or("项目目录无效")?).map_err(|e| e.to_string())? {
+        let entry = entry.map_err(|e| e.to_string())?; let name = entry.file_name(); let name = name.to_string_lossy();
+        if name == format!("{project_id}.json") || name.starts_with(&prefix) { fs::remove_file(entry.path()).map_err(|error| format!("无法删除项目文件：{error}"))?; }
     }
     Ok(())
+}
+
+#[tauri::command]
+fn backup_project(app: tauri::AppHandle, project_id: String, reason: String) -> Result<(), String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
+    validate_project_id(&project_id)?;
+    if !["migration", "replacement"].contains(&reason.as_str()) { return Err("备份原因无效".into()); }
+    storage::independent_backup(&projects_dir(&app)?.join(format!("{project_id}.json")), &reason)
+}
+
+#[tauri::command]
+fn open_github(app: tauri::AppHandle) -> Result<(), String> {
+    // Only this fixed repository URL is exposed; no arbitrary URL/path capability.
+    app.opener().open_url(include_str!("../../project-url.txt").trim(), None::<&str>).map_err(|_| "无法启动系统浏览器，请复制项目地址后打开".into())
 }
 
 fn validate_external_json_path(path: &Path) -> Result<(), String> {
@@ -93,6 +98,7 @@ fn validate_external_json_path(path: &Path) -> Result<(), String> {
 
 #[tauri::command]
 fn read_external_json(path: PathBuf) -> Result<String, String> {
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
     validate_external_json_path(&path)?;
     let metadata = fs::metadata(&path).map_err(|error| format!("无法读取所选文件：{error}"))?;
     if metadata.len() > MAX_IMPORT_SIZE { return Err("项目文件超过 10 MB 限制".into()); }
@@ -103,14 +109,16 @@ fn read_external_json(path: PathBuf) -> Result<String, String> {
 fn write_external_json(path: PathBuf, contents: String) -> Result<(), String> {
     validate_external_json_path(&path)?;
     serde_json::from_str::<serde_json::Value>(&contents).map_err(|_| "拒绝导出无效 JSON".to_string())?;
-    atomic_write(&path, contents.as_bytes())
+    let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
+    atomic_write(&path, &contents)
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![save_project, read_project, list_projects, delete_project, read_external_json, write_external_json])
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![save_project, read_project, list_projects, delete_project, backup_project, open_github, read_external_json, write_external_json])
         .run(tauri::generate_context!())
         .expect("GalNavi failed to start");
 }

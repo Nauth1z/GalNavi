@@ -1,6 +1,6 @@
 [package]
 name = "galnavi"
-version = "0.2.0"
+version = "0.3.0"
 description = "Galgame 攻略路线导航器"
 authors = ["GalNavi contributors"]
 edition = "2021"
@@ -10,13 +10,14 @@ name = "galnavi_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "=2.6.3", features = [] }
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tauri = { version = "2", features = [] }
-tauri-plugin-dialog = "2"
+tauri = { version = "=2.11.5", features = [] }
+tauri-plugin-dialog = "=2.7.2"
+tauri-plugin-opener = "=2.5.4"
 
 [profile.release]
 panic = "abort"

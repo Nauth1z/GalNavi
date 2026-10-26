@@ -1,5 +1,5 @@
 import type { GuideDocument, GuideEdge, GuideNode } from '../domain/model';
-import { compareNodesByPreferredOrder, isMainLayoutEdge } from '../domain/graphOrder';
+import { compareNodesByPreferredOrder, getGraphIndex, isMainLayoutEdge } from '../domain/graphOrder';
 import { projectLoadBranchesForLayout } from '../domain/loadProjection';
 
 export type NodePosition = { x: number; y: number };
@@ -49,9 +49,9 @@ function compareEdges(left: GuideEdge, right: GuideEdge, nodeOrder: Map<string, 
 }
 
 function enforceSiblingSourceOrder(graph: GuideDocument, positions: Map<string, NodePosition>): void {
-  const nodes = new Map(graph.nodes.map((node) => [node.id, node]));
+  const { nodes, outgoing } = getGraphIndex(graph);
   for (const source of graph.nodes) {
-    const targets = graph.edges.filter((edge) => edge.source === source.id).map((edge) => nodes.get(edge.target))
+    const targets = (outgoing.get(source.id) ?? []).map((edge) => nodes.get(edge.target))
       .filter((node): node is GuideNode => Boolean(node)).sort(compareNodesByPreferredOrder);
     if (targets.length < 2) continue;
     const xSlots = targets.map((node) => positions.get(node.id)?.x).filter((x): x is number => x !== undefined).sort((a, b) => a - b);

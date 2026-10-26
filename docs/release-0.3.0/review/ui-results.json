@@ -1,0 +1,14 @@
+{
+  "date": "2026-10-26",
+  "passed": true,
+  "checks": [
+    "actual React source editor and inspector preserve later manual notes",
+    "mounted inspector clears cross-project connection target",
+    "native-event adapter delays window-state capture after save",
+    "late edits blocked; one destroy and latest stored revision",
+    "failure retains latest memory; continue restores interaction; explicit discard"
+  ],
+  "limits": [
+    "Chromium renders real components with an isolated browser repository and a native-window test adapter; no OS window or real user data is used."
+  ]
+}

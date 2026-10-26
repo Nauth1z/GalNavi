@@ -23,6 +23,7 @@ export interface GuideNode {
   parseConfidence: number;
   parseWarnings: string[];
   userEdited: boolean;
+  sourceContent?: { rawText: string; label: string; detail?: string; manualDetail?: string; derivedDetail?: string };
   ignored?: boolean;
   position?: { x: number; y: number };
 }
@@ -58,12 +59,14 @@ export interface GalNaviProject {
   schemaVersion: number;
   id: string;
   title: string;
-  source: { rawText: string; format: 'plain_text' };
+  source: { rawText: string; format: 'plain_text'; parsedRawText: string | null; historicalRawText?: string };
   guide: GuideDocument;
   sessions: PlaySession[];
   activeSessionId?: string;
   createdAt: number;
   updatedAt: number;
+  diagnostics?: ParserDiagnostic[];
+  ignoredDiagnosticIds?: string[];
 }
 
 export interface ParserDiagnostic {
@@ -83,6 +86,7 @@ export const guideNodeSchema = z.object({
   detail: z.string().optional(), saveSlot: z.string().optional(), endingType: z.enum(ENDING_TYPES).optional(),
   source: sourceRangeSchema.optional(), parseConfidence: z.number().min(0).max(1),
   parseWarnings: z.array(z.string()), userEdited: z.boolean(),
+  sourceContent: z.object({ rawText: z.string(), label: z.string().min(1), detail: z.string().optional(), manualDetail: z.string().optional(), derivedDetail: z.string().optional() }).optional(),
   ignored: z.boolean().optional(),
   position: z.object({ x: z.number(), y: z.number() }).optional(),
 });
@@ -92,25 +96,43 @@ export const guideEdgeSchema = z.object({
 });
 export const guideDocumentSchema = z.object({ nodes: z.array(guideNodeSchema), edges: z.array(guideEdgeSchema) });
 const progressEventSchema = z.discriminatedUnion('type', [
-  z.object({ id: z.string(), type: z.literal('start'), nodeId: z.string(), timestamp: z.number() }),
-  z.object({ id: z.string(), type: z.literal('advance'), fromNodeId: z.string(), toNodeId: z.string(), edgeId: z.string(), timestamp: z.number() }),
-  z.object({ id: z.string(), type: z.literal('load'), fromNodeId: z.string(), saveNodeId: z.string(), timestamp: z.number() }),
-  z.object({ id: z.string(), type: z.literal('rollback'), toNodeId: z.string(), timestamp: z.number() }),
+  z.object({ id: z.string().min(1), type: z.literal('start'), nodeId: z.string(), timestamp: z.number() }),
+  z.object({ id: z.string().min(1), type: z.literal('advance'), fromNodeId: z.string(), toNodeId: z.string(), edgeId: z.string(), timestamp: z.number() }),
+  z.object({ id: z.string().min(1), type: z.literal('load'), fromNodeId: z.string(), saveNodeId: z.string(), timestamp: z.number() }),
+  z.object({ id: z.string().min(1), type: z.literal('rollback'), toNodeId: z.string(), timestamp: z.number() }),
 ]);
 export const playSessionSchema = z.object({
-  id: z.string(), name: z.string().min(1), currentNodeId: z.string().optional(),
+  id: z.string().min(1), name: z.string().min(1), currentNodeId: z.string().optional(),
   visitedNodeIds: z.array(z.string()), chosenEdgeIds: z.array(z.string()),
   completedEndingNodeIds: z.array(z.string()), history: z.array(progressEventSchema),
   createdAt: z.number(), updatedAt: z.number(),
 });
 export const galNaviProjectSchema = z.object({
-  schemaVersion: z.literal(1), id: z.string().min(1), title: z.string().min(1),
-  source: z.object({ rawText: z.string(), format: z.literal('plain_text') }),
+  schemaVersion: z.literal(2), id: z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/), title: z.string().min(1),
+  source: z.object({ rawText: z.string(), format: z.literal('plain_text'), parsedRawText: z.string().nullable(), historicalRawText: z.string().optional() }),
   guide: guideDocumentSchema, sessions: z.array(playSessionSchema), activeSessionId: z.string().optional(),
   createdAt: z.number(), updatedAt: z.number(),
+  diagnostics: z.array(z.object({ id: z.string(), severity: z.enum(['info', 'warning', 'error']), code: z.string(), message: z.string(), sourceRange: sourceRangeSchema.optional(), relatedNodeIds: z.array(z.string()).optional(), suggestedFix: z.string().optional() })).optional(),
+  ignoredDiagnosticIds: z.array(z.string()).optional(),
 });
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
+
+export function sourceIsCurrent(project: GalNaviProject): boolean {
+  return project.source.parsedRawText !== null && project.source.parsedRawText === project.source.rawText;
+}
+
+export function sourceLocationMode(project: GalNaviProject): 'current' | 'historical' | 'stale' {
+  const { rawText, parsedRawText, historicalRawText } = project.source;
+  if (parsedRawText !== null) return rawText === parsedRawText ? 'current' : 'stale';
+  return historicalRawText === undefined || rawText === historicalRawText ? 'historical' : 'stale';
+}
+
+// This baseline detects subsequent edits; it never confirms the legacy graph's association.
+export function ensureHistoricalSourceBaseline(project: GalNaviProject): GalNaviProject {
+  if (project.source.parsedRawText !== null || project.source.historicalRawText !== undefined) return project;
+  return { ...project, source: { ...project.source, historicalRawText: project.source.rawText } };
+}
 
 export function stableId(prefix: string, input: string): string {
   let hash = 2166136261;

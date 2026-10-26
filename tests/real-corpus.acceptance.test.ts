@@ -6,8 +6,9 @@ import { getMainLayoutGraph, layoutGuide } from '../src/layout/elkLayout';
 import { createSession } from '../src/domain/progress';
 import { deriveGuideNodeVisualStates } from '../src/domain/visualState';
 
-const root = resolve(import.meta.dirname, '..');
+const root = resolve(import.meta.dirname, 'fixtures');
 const corpusFiles = readdirSync(root).filter((name) => name.toLowerCase().endsWith('.txt'));
+if (!corpusFiles.length) throw new Error('tests/fixtures 缺少公开攻略语料，验收不能跳过');
 
 describe('root real-guide read-only acceptance', () => {
   it.each(corpusFiles.map((name, index) => [`攻略样本 ${index + 1}`, name] as const))('parses %s without unhandled failures', async (alias, name) => {

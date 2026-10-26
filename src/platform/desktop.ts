@@ -81,7 +81,7 @@ export async function watchWindowState(): Promise<() => void> {
   const windowHandle = getCurrentWindow(); let timer: number | undefined;
   const schedule = () => {
     window.clearTimeout(timer);
-    timer = window.setTimeout(() => void desktopPlatform.getWindowState().then((state) => desktopPlatform.saveWindowState(state)), 250);
+    timer = window.setTimeout(() => void desktopPlatform.getWindowState().then((state) => desktopPlatform.saveWindowState(state)).catch(() => undefined), 250);
   };
   const [unlistenResize, unlistenMove] = await Promise.all([windowHandle.onResized(schedule), windowHandle.onMoved(schedule)]);
   return () => { window.clearTimeout(timer); unlistenResize(); unlistenMove(); };

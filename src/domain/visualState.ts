@@ -29,8 +29,8 @@ export function deriveGuideNodeVisualStates(graph: GuideDocument, session?: Play
     if (outgoing.length < 2 || !outgoing.some((edge) => chosenEdges.has(edge.id))) continue;
     for (const edge of outgoing) if (!chosenEdges.has(edge.id) && !chosenRoute.has(edge.target)) queue.push(edge.target);
   }
-  while (queue.length) {
-    const nodeId = queue.shift();
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    const nodeId = queue[cursor];
     if (!nodeId || unselected.has(nodeId) || chosenRoute.has(nodeId)) continue;
     unselected.add(nodeId);
     for (const edge of getOrderedFlowEdges(graph, nodeId)) queue.push(edge.target);

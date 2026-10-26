@@ -1,0 +1,38 @@
+{
+  "appVersion": "0.3.0",
+  "browser": {
+    "protocolVersion": "1.3",
+    "product": "Chrome/155.0.8059.85",
+    "revision": "@0e66b94549a8bd85f03fbdf189b752d6e7b63c32",
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.0.0 Safari/537.36",
+    "jsVersion": "15.5.35.25"
+  },
+  "viewport": "1366x900",
+  "checks": [
+    "about without a project",
+    "single GitHub entry without redundant address or footer close button",
+    "actual build version and repository URL",
+    "Escape and focus restoration",
+    "clicked graph node locates corresponding source line",
+    "LOAD locates its own text and explicit SAVE navigation remains available",
+    "dismissible source notice and automatic hiding in play mode",
+    "source paste and native Ctrl+Z/Ctrl+Y",
+    "source revert clears stale status",
+    "cancel preserves source",
+    "confirmed rebuild",
+    "graph undo/redo preserves draft",
+    "10000-line loaded draft and virtual gutter",
+    "long draft save and reopen",
+    "no remote network requests during startup/about"
+  ],
+  "nativePasteLines": 1000,
+  "nativePasteMs": 2094.3,
+  "loadedDraftLines": 10000,
+  "loadedDraftCharacters": 80000,
+  "longDraftEditMs": 1624.1,
+  "gutterElements": 22,
+  "remoteRequests": [],
+  "limitations": [
+    "A previous development-build 10000-line CDP Input.insertText experiment timed out after 60 seconds; OS IME and actual Tauri webview typing remain separate checks."
+  ]
+}

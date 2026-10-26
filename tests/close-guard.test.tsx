@@ -1,0 +1,176 @@
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as windows from '@tauri-apps/api/window';
+import { CloseGuard } from '../src/components/CloseGuard';
+import { useWorkspaceStore } from '../src/stores/workspaceStore';
+import { createProject } from '../src/domain/project';
+import { parseGuide } from '../src/parser';
+import { projectRepository } from '../src/storage/repository';
+import { saveQueue } from '../src/storage/saveQueue';
+import { desktopPlatform } from '../src/platform/desktop';
+import { writeBarrier } from '../src/storage/writeBarrier';
+import * as layout from '../src/layout/elkLayout';
+import { TopBar } from '../src/components/TopBar';
+import { exportProjectJson } from '../src/storage/serialization';
+import { NewProjectPanel } from '../src/features/import/NewProjectPanel';
+
+async function fixture() {
+  localStorage.clear(); useWorkspaceStore.setState({ rebuilding: false });
+  const p = createProject('关闭扩展回归', '第一章\n步骤', parseGuide('第一章\n步骤').graph); useWorkspaceStore.getState().open(p);
+  let request!: (event: { preventDefault: () => void }) => void; const destroy = vi.fn(async () => {});
+  vi.mocked(windows.getCurrentWindow).mockReturnValue({ onCloseRequested: async (callback: typeof request) => { request = callback; return () => {}; }, destroy } as unknown as ReturnType<typeof windows.getCurrentWindow>);
+  window.__TAURI_INTERNALS__ = {}; render(<CloseGuard/>); await waitFor(() => expect(request).toBeDefined());
+  return { p, destroy, request: () => request({ preventDefault: vi.fn() }) };
+}
+vi.mock('@tauri-apps/api/window', async (original) => ({ ...await original<typeof windows>(), getCurrentWindow: vi.fn() }));
+
+describe('native close save boundary', () => {
+  it('blocks writes during delayed window state capture after the first flush', async () => {
+    localStorage.clear(); useWorkspaceStore.setState({ rebuilding: false });
+    const p = createProject('关闭间隙', '原文', parseGuide('原文').graph); useWorkspaceStore.getState().open(p); useWorkspaceStore.getState().editSource('关闭前原文');
+    let closeRequested!: (event: { preventDefault: () => void }) => void; const destroy = vi.fn(async () => {});
+    vi.mocked(windows.getCurrentWindow).mockReturnValue({ onCloseRequested: async (callback: typeof closeRequested) => { closeRequested = callback; return () => {}; }, destroy } as unknown as ReturnType<typeof windows.getCurrentWindow>);
+    let release!: (state: { width: number; height: number }) => void;
+    const capture = vi.spyOn(desktopPlatform, 'getWindowState').mockImplementation(() => new Promise((resolve) => { release = resolve; }));
+    window.__TAURI_INTERNALS__ = {}; render(<CloseGuard/>);
+    await waitFor(() => expect(closeRequested).toBeDefined()); act(() => closeRequested({ preventDefault: vi.fn() }));
+    await waitFor(() => expect(capture).toHaveBeenCalledOnce());
+    const before = useWorkspaceStore.getState().project!;
+    act(() => useWorkspaceStore.getState().editSource('不应丢失的新修改'));
+    await act(async () => {
+      const other = createProject('不应打开', '新项目', parseGuide('新项目').graph);
+      useWorkspaceStore.getState().open(other); useWorkspaceStore.getState().close();
+      await useWorkspaceStore.getState().editNode(p.guide.nodes[0]!.id, { label: '禁止' });
+      await useWorkspaceStore.getState().advance(); await useWorkspaceStore.getState().createNode(); await useWorkspaceStore.getState().reparse();
+      await expect(saveQueue.transaction(other)).rejects.toThrow('关闭');
+      expect(() => saveQueue.stage(other)).toThrow('关闭');
+      expect(saveQueue.state(other.id)).toBeUndefined(); closeRequested({ preventDefault: vi.fn() });
+    });
+    const blocked = useWorkspaceStore.getState().project === before;
+    await act(async () => release({ width: 900, height: 650 }));
+    await waitFor(() => expect(destroy).toHaveBeenCalledOnce());
+    expect(blocked).toBe(true); expect((await projectRepository.get(p.id))?.source.rawText).toBe(before.source.rawText);
+    expect(capture).toHaveBeenCalledOnce();
+  });
+  it('resumes editing after a failed close and keeps the latest draft for the next close', async () => {
+    const f = await fixture(); const original = projectRepository.save.bind(projectRepository);
+    act(() => useWorkspaceStore.getState().editSource('第一次草稿'));
+    const save = vi.spyOn(projectRepository, 'save').mockRejectedValue(new Error('测试磁盘失败'));
+    await act(async () => { f.request(); f.request(); });
+    expect(await screen.findByRole('dialog', { name: '关闭前保存失败' })).toHaveTextContent('测试磁盘失败');
+    expect(save).toHaveBeenCalledOnce(); expect(useWorkspaceStore.getState().saveStatus).toBe('failed');
+    fireEvent.click(screen.getByRole('button', { name: '继续编辑' })); expect(writeBarrier.closing).toBe(false);
+    act(() => useWorkspaceStore.getState().editSource('继续编辑后的最新草稿'));
+    save.mockImplementation(original); await act(async () => f.request());
+    await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce());
+    expect((await projectRepository.get(f.p.id))!.source.rawText).toBe('继续编辑后的最新草稿');
+  });
+  it('explicit discard waits for existing writes without marking the failed revision saved', async () => {
+    const f = await fixture(); act(() => useWorkspaceStore.getState().editSource('明确放弃草稿'));
+    const save = vi.spyOn(projectRepository, 'save').mockRejectedValue(new Error('保存失败'));
+    await act(async () => f.request()); await screen.findByRole('dialog', { name: '关闭前保存失败' });
+    fireEvent.click(screen.getByRole('button', { name: '放弃未保存内容并退出' }));
+    await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce());
+    expect(save).toHaveBeenCalledOnce(); expect(useWorkspaceStore.getState().saveStatus).toBe('failed');
+    expect(useWorkspaceStore.getState().project!.source.rawText).toBe('明确放弃草稿');
+  });
+  it('waits for a rebuild started before close and cancels its unpublished result', async () => {
+    const f = await fixture(); act(() => useWorkspaceStore.getState().editSource('新内容\nGOOD END'));
+    let release!: (positions: Map<string, { x: number; y: number }>) => void;
+    vi.spyOn(layout, 'layoutGuide').mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    const draftGuide = useWorkspaceStore.getState().project!.guide;
+    let rebuilding!: Promise<void>; act(() => { rebuilding = useWorkspaceStore.getState().reparse(); });
+    await waitFor(() => expect(release).toBeDefined()); act(() => f.request());
+    expect(f.destroy).not.toHaveBeenCalled(); expect(writeBarrier.closing).toBe(true);
+    await act(async () => { release(new Map()); await rebuilding; });
+    await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce());
+    expect(useWorkspaceStore.getState().project!.guide).toBe(draftGuide);
+    expect((await projectRepository.get(f.p.id))!.source.rawText).toBe('新内容\nGOOD END');
+  });
+  it('drains an already admitted transaction before final flush and destruction', async () => {
+    const f = await fixture(); const candidate = createProject('异步事务', '内容', parseGuide('内容').graph);
+    let release!: () => void; const original = projectRepository.save.bind(projectRepository);
+    vi.spyOn(projectRepository, 'save').mockImplementationOnce(async (project) => { await new Promise<void>((resolve) => { release = resolve; }); await original(project); });
+    const transaction = saveQueue.transaction(candidate); await waitFor(() => expect(release).toBeDefined());
+    act(() => f.request()); expect(f.destroy).not.toHaveBeenCalled();
+    await act(async () => { release(); await transaction; });
+    await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce());
+    expect((await projectRepository.get(candidate.id))!.source.rawText).toBe('内容'); expect(saveQueue.hasPendingWrites).toBe(false);
+  });
+  it('persists a creation admitted before close even while its layout is still pending', async () => {
+    const f = await fixture(); let release!: (positions: Map<string, { x: number; y: number }>) => void;
+    vi.spyOn(layout, 'layoutGuide').mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    render(<NewProjectPanel/>);
+    fireEvent.change(screen.getByPlaceholderText('例如：星灯町全路线'), { target: { value: '关闭前已开始创建' } });
+    fireEvent.change(screen.getByPlaceholderText('在这里粘贴纯文本攻略…'), { target: { value: '新项目原文不能丢失' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
+    await waitFor(() => expect(release).toBeDefined()); act(() => f.request()); expect(f.destroy).not.toHaveBeenCalled();
+    await act(async () => release(new Map())); await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce());
+    const saved = Object.keys(localStorage).filter((key) => key.startsWith('galnavi.project.') && !key.endsWith('.bak')).map((key) => JSON.parse(localStorage.getItem(key)!));
+    expect(saved.some((project) => project.title === '关闭前已开始创建' && project.source.rawText === '新项目原文不能丢失')).toBe(true);
+    expect(useWorkspaceStore.getState().project!.id).toBe(f.p.id);
+  });
+  it('retains a failed pre-close creation draft so the close retry persists it', async () => {
+    const alert = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const f = await fixture(); let release!: (positions: Map<string, { x: number; y: number }>) => void;
+    vi.spyOn(layout, 'layoutGuide').mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    const original = projectRepository.save.bind(projectRepository); const save = vi.spyOn(projectRepository, 'save').mockRejectedValue(new Error('新建写入失败'));
+    render(<NewProjectPanel/>);
+    fireEvent.change(screen.getByPlaceholderText('例如：星灯町全路线'), { target: { value: '必须保留的新项目' } });
+    fireEvent.change(screen.getByPlaceholderText('在这里粘贴纯文本攻略…'), { target: { value: '新建失败后仍保留' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' })); await waitFor(() => expect(release).toBeDefined());
+    act(() => f.request()); await act(async () => release(new Map()));
+    await screen.findByRole('dialog', { name: '关闭前保存失败' });
+    expect(alert).not.toHaveBeenCalled();
+    const draft = save.mock.calls[0]![0]; expect(saveQueue.latest(draft.id)!.source.rawText).toBe('新建失败后仍保留');
+    expect(saveQueue.state(draft.id)!.status).toBe('failed');
+    save.mockImplementation(original); fireEvent.click(screen.getByRole('button', { name: '重试保存并退出' }));
+    await waitFor(() => expect(f.destroy).toHaveBeenCalledOnce()); expect((await projectRepository.get(draft.id))!.source.rawText).toBe('新建失败后仍保留');
+  });
+  it('reuses a failed creation ID when continuing to edit and retrying the same form', async () => {
+    const f = await fixture(); let release!: (positions: Map<string, { x: number; y: number }>) => void;
+    const layoutMock = vi.spyOn(layout, 'layoutGuide').mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
+    const original = projectRepository.save.bind(projectRepository); const save = vi.spyOn(projectRepository, 'save').mockRejectedValue(new Error('新建失败'));
+    render(<NewProjectPanel/>);
+    fireEvent.change(screen.getByPlaceholderText('在这里粘贴纯文本攻略…'), { target: { value: '原始新建内容' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' })); await waitFor(() => expect(release).toBeDefined());
+    act(() => f.request()); await act(async () => release(new Map())); await screen.findByRole('dialog', { name: '关闭前保存失败' });
+    const draftId = save.mock.calls[0]![0].id; fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+    save.mockImplementation(original); layoutMock.mockResolvedValue(new Map());
+    fireEvent.change(screen.getByPlaceholderText('在这里粘贴纯文本攻略…'), { target: { value: '重试后的新原文' } });
+    fireEvent.click(screen.getByRole('button', { name: '创建项目' }));
+    await waitFor(() => expect(useWorkspaceStore.getState().project!.id).toBe(draftId));
+    expect((await projectRepository.get(draftId))!.source.rawText).toBe('重试后的新原文');
+    expect(new Set(save.mock.calls.map(([project]) => project.id)).size).toBe(1); expect(saveQueue.hasPendingWrites).toBe(false);
+  });
+  it('invalidates a file import started before close even after continuing to edit', async () => {
+    const f = await fixture(); act(() => useWorkspaceStore.getState().editSource('保留当前项目'));
+    const imported = createProject('迟到的导入', '其他内容', parseGuide('其他内容').graph);
+    let release!: (text: string) => void; const file = new File([''], 'late.json');
+    Object.defineProperty(file, 'text', { value: () => new Promise<string>((resolve) => { release = resolve; }) });
+    const { container } = render(<TopBar/>);
+    delete window.__TAURI_INTERNALS__;
+    fireEvent.change(container.querySelector('input[type="file"]')!, { target: { files: [file] } });
+    window.__TAURI_INTERNALS__ = {};
+    await waitFor(() => expect(release).toBeDefined());
+    vi.spyOn(projectRepository, 'save').mockRejectedValueOnce(new Error('模拟关闭保存失败'));
+    await act(async () => f.request()); await screen.findByRole('dialog', { name: '关闭前保存失败' });
+    fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
+    await act(async () => release(exportProjectJson(imported)));
+    expect(useWorkspaceStore.getState().project!.id).toBe(f.p.id); expect(saveQueue.latest(imported.id)).toBeUndefined();
+    expect(await projectRepository.get(imported.id)).toBeUndefined(); expect(f.destroy).not.toHaveBeenCalled();
+  });
+  afterEach(async () => { cleanup(); delete window.__TAURI_INTERNALS__; vi.restoreAllMocks(); writeBarrier.continueEditing(); await saveQueue.flushAll(); });
+  it('prevents native close, retains a failed draft and retries before destroying the window', async () => {
+    localStorage.clear(); useWorkspaceStore.setState({ rebuilding: false });
+    const p = createProject('关闭测试', '旧攻略', parseGuide('旧攻略').graph); useWorkspaceStore.getState().open(p); useWorkspaceStore.getState().editSource('关闭前的草稿');
+    let closeRequested!: (event: { preventDefault: () => void }) => void;
+    const destroy = vi.fn(async () => {});
+    vi.mocked(windows.getCurrentWindow).mockReturnValue({ onCloseRequested: async (callback: typeof closeRequested) => { closeRequested = callback; return () => {}; }, destroy } as unknown as ReturnType<typeof windows.getCurrentWindow>);
+    vi.spyOn(projectRepository, 'save').mockRejectedValueOnce(new Error('磁盘不可写'));
+    window.__TAURI_INTERNALS__ = {}; render(<CloseGuard/>); await waitFor(() => expect(closeRequested).toBeDefined());
+    const preventDefault = vi.fn(); await act(async () => { closeRequested({ preventDefault }); });
+    expect(preventDefault).toHaveBeenCalledOnce(); expect(destroy).not.toHaveBeenCalled(); expect(await screen.findByRole('dialog')).toHaveTextContent('磁盘不可写'); expect(useWorkspaceStore.getState().project?.source.rawText).toBe('关闭前的草稿');
+    fireEvent.click(screen.getByRole('button', { name: '重试保存并退出' })); await waitFor(() => expect(destroy).toHaveBeenCalledOnce()); expect((await projectRepository.get(p.id))?.source.rawText).toBe('关闭前的草稿');
+  });
+});

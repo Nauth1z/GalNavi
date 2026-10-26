@@ -6,6 +6,7 @@ import { exportProjectJson, importProjectJson, type ProjectExportOptions } from 
 export async function importProjectFromFile(browserFile?: File): Promise<GalNaviProject | undefined> {
   if (!window.__TAURI_INTERNALS__) {
     if (!browserFile) return undefined;
+    if (browserFile.size > 10 * 1024 * 1024) throw new Error('项目文件超过 10 MB 限制');
     return importProjectJson(await browserFile.text());
   }
   const path = await open({ multiple: false, directory: false, filters: [{ name: 'GalNavi JSON', extensions: ['json'] }] });

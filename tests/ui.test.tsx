@@ -9,7 +9,7 @@ import { NewProjectPanel } from '../src/features/import/NewProjectPanel';
 import { parseGuide } from '../src/parser';
 import { projectRepository } from '../src/storage/repository';
 import { useProjectListStore } from '../src/stores/projectListStore';
-import { useUiStore } from '../src/stores/uiStore';
+import { getGraphFocusNodeId, requestCurrentProjectFocus, useUiStore } from '../src/stores/uiStore';
 import { useWorkspaceStore } from '../src/stores/workspaceStore';
 
 describe('localized project UI', () => {
@@ -104,6 +104,18 @@ describe('localized project UI', () => {
     expect(screen.getByRole('complementary', { name: '项目栏' })).toBeInTheDocument();
     expect(container.querySelector('.project-sidebar')).not.toHaveClass('mode-hidden');
   });
+  it('dismisses source warnings and hides them automatically in play mode', async () => {
+    const p = createProject('提示关闭', '旧攻略', parseGuide('旧攻略').graph);
+    p.source.parsedRawText = null; useWorkspaceStore.getState().open(p); render(<App/>);
+    const dismiss = screen.getByRole('button', { name: '关闭原文同步提示' }); fireEvent.click(dismiss);
+    expect(screen.queryByText(/旧项目的原文与路线图关联未知/)).not.toBeInTheDocument();
+    useWorkspaceStore.getState().editSource('新的未解析文本');
+    await waitFor(() => expect(screen.getByRole('button', { name: '关闭原文同步提示' })).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: '游玩' })); expect(screen.queryByRole('button', { name: '关闭原文同步提示' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '编辑' })); expect(screen.getByRole('button', { name: '关闭原文同步提示' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '关闭原文同步提示' })); fireEvent.click(screen.getByRole('button', { name: '游玩' })); fireEvent.click(screen.getByRole('button', { name: '编辑' }));
+    expect(screen.queryByRole('button', { name: '关闭原文同步提示' })).not.toBeInTheDocument();
+  });
 
   it('focuses the current position whenever a project opens and defaults it to the start node', () => {
     const project = createProject('聚焦测试', '第一章\n步骤甲', parseGuide('第一章\n步骤甲').graph, 10);
@@ -144,6 +156,25 @@ describe('localized project UI', () => {
     expect(useWorkspaceStore.getState().ignoredDiagnosticIds).toEqual(['warning-1']);
   });
 
+  it('focuses the selected node in edit mode and the progress position in play mode', () => {
+    const p = createProject('聚焦模式', '步骤甲\n步骤乙', parseGuide('步骤甲\n步骤乙').graph);
+    const current = p.sessions[0]!.currentNodeId!; const selected = p.guide.nodes.at(-1)!.id;
+    expect(getGraphFocusNodeId(p, 'edit', selected)).toBe(selected);
+    expect(getGraphFocusNodeId(p, 'play', selected)).toBe(current);
+    expect(getGraphFocusNodeId(p, 'edit')).toBe(current);
+    expect(getGraphFocusNodeId(p, 'edit', 'deleted')).toBe(current);
+    useUiStore.setState({ graphMode: 'edit', selectedNodeId: selected, focusNodeId: current });
+    expect(requestCurrentProjectFocus(p)).toBe(selected);
+    expect(useUiStore.getState()).toMatchObject({ focusNodeId: selected, selectedNodeId: selected });
+    useUiStore.getState().setGraphMode('play'); expect(requestCurrentProjectFocus(p)).toBe(current);
+    expect(useUiStore.getState().selectedNodeId).toBe(selected);
+  });
+  it('does not focus hidden or removed nodes', () => {
+    const p = createProject('隐藏聚焦', '步骤甲', parseGuide('步骤甲').graph);
+    const step = p.guide.nodes.at(-1)!; step.ignored = true;
+    expect(getGraphFocusNodeId(p, 'edit', step.id)).toBe(p.sessions[0]!.currentNodeId);
+    expect(getGraphFocusNodeId({ ...p, guide: { nodes: [], edges: [] } }, 'play', step.id)).toBeUndefined();
+  });
   it('emits a new focus request even for the same current node', () => {
     const ui = useUiStore.getState();
     ui.requestNodeFocus('node-1');

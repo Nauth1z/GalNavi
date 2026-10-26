@@ -2,11 +2,13 @@ import { AlertTriangle, CircleX, EyeOff, X } from 'lucide-react';
 import type { ParserDiagnostic } from '../domain/model';
 import { useUiStore } from '../stores/uiStore';
 import { useWorkspaceStore } from '../stores/workspaceStore';
+import { sourceLocationMode } from '../domain/model';
 
 export function DiagnosticsPanel() {
   const diagnostics = useWorkspaceStore((state) => state.diagnostics);
   const ignored = useWorkspaceStore((state) => state.ignoredDiagnosticIds);
   const ignoreDiagnostic = useWorkspaceStore((state) => state.ignoreDiagnostic);
+  const locationMode = useWorkspaceStore((state) => state.project ? sourceLocationMode(state.project) : 'current');
   const { diagnosticsOpen, diagnosticFilter, hideDiagnostics, showDiagnostics, selectNode, setView } = useUiStore();
   if (!diagnosticsOpen) return null;
   const ignoredSet = new Set(ignored);
@@ -17,12 +19,13 @@ export function DiagnosticsPanel() {
   const navigate = (item: ParserDiagnostic) => {
     const nodeId = item.relatedNodeIds?.[0];
     selectNode(nodeId, item.sourceRange?.startLine);
-    if (item.sourceRange) setView('source'); else if (nodeId) setView('graph');
+    if (item.sourceRange && useUiStore.getState().focusedLine !== undefined) setView('source'); else if (nodeId) setView('graph');
     hideDiagnostics();
   };
   return <div className="dialog-backdrop diagnostics-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) hideDiagnostics(); }}>
     <section className="diagnostics-panel" role="dialog" aria-modal="true" aria-labelledby="diagnostics-title">
       <header><div><h2 id="diagnostics-title">解析警告与错误</h2><p>点击项目可跳转到对应原文或节点。</p></div><button className="icon-button" aria-label="关闭诊断" onClick={hideDiagnostics}><X size={18}/></button></header>
+      {locationMode !== 'current' && <p className="source-sync-notice">{locationMode === 'historical' ? '诊断可跳转到上次解析位置；原文与图的关联未经确认，历史行号仅供参考。' : '诊断位置按原文变化调整；已删除或无法确认对应位置时查看原图节点。'}</p>}
       <nav className="diagnostic-filters" aria-label="诊断筛选">
         <button className={diagnosticFilter === 'all' ? 'active' : ''} onClick={() => showDiagnostics('all')}>全部 {visible.length}</button>
         <button className={`warning ${diagnosticFilter === 'warning' ? 'active' : ''}`} onClick={() => showDiagnostics('warning')}><AlertTriangle size={14}/>警告 {warnings}</button>

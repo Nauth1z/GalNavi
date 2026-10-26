@@ -1,0 +1,44 @@
+{
+  "date": "2026-10-22T14:11:37.128Z",
+  "baseline": false,
+  "node": "v22.23.2",
+  "platform": "win32",
+  "os": "10.0.26200",
+  "cpu": "13th Gen Intel(R) Core(TM) i5-13500HX",
+  "samples": 5,
+  "statistic": "median",
+  "rows": [
+    {
+      "size": 1000,
+      "shape": "chain",
+      "visualColdMs": 2.387,
+      "validationColdMs": 2.431,
+      "visualWarmMs": 0.172,
+      "validationWarmMs": 0
+    },
+    {
+      "size": 1000,
+      "shape": "3-way tree",
+      "visualColdMs": 0.604,
+      "validationColdMs": 1.135,
+      "visualWarmMs": 0.157,
+      "validationWarmMs": 0.001
+    },
+    {
+      "size": 5000,
+      "shape": "chain",
+      "visualColdMs": 4.269,
+      "validationColdMs": 9.454,
+      "visualWarmMs": 0.761,
+      "validationWarmMs": 0
+    },
+    {
+      "size": 5000,
+      "shape": "3-way tree",
+      "visualColdMs": 4.952,
+      "validationColdMs": 4.385,
+      "visualWarmMs": 0.919,
+      "validationWarmMs": 0
+    }
+  ]
+}

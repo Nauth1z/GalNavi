@@ -1,0 +1,7 @@
+{
+  "productName": "GalNaviVerification",
+  "identifier": "com.galnavi.verification.20261022",
+  "app": {
+    "windows": [{ "label": "main", "title": "GalNavi verification only", "width": 1180, "height": 760, "visible": false, "decorations": false }]
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "productName": "GalNaviVerification",
+  "identifier": "com.galnavi.verification.20261022",
+  "installer": "E:\\vscodeproject\\GalNavi\\src-tauri\\target\\release\\bundle\\nsis\\GalNaviVerification_0.2.0_x64-setup.exe",
+  "installDir": "E:\\vscodeproject\\GalNavi\\.verification\\install",
+  "dataDir": "C:\\Users\\Nauthiz\\AppData\\Roaming\\com.galnavi.verification.20261022\\projects",
+  "checks": [
+    "real silent NSIS install",
+    "schema 1 migration with independent backup",
+    "manual title, layout, LOAD references and progress preserved",
+    "pending source flushed by native close guard",
+    "real silent NSIS cover install",
+    "restart preserves draft, graph and progress",
+    "actual packaged version",
+    "generated NSIS cleanup conditional"
+  ],
+  "limitations": [
+    "Same-version isolated cover installation, not a historical 0.1.0 binary upgrade; actual OS IME and system-browser launch were not automated."
+  ]
+}

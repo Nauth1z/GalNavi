@@ -1,0 +1,14 @@
+{
+  "checks": [
+    "legacy node opens historical source line without reparsing",
+    "explanation remains after dismissing banner",
+    "editing a node still allows navigating to another node",
+    "insertions and deletions shift unaffected node positions",
+    "only deleted or ambiguous node text is unavailable",
+    "adjusted locations survive save and reload",
+    "restoring text restores original locations",
+    "manual graph edits and complete sessions unchanged",
+    "legacy association remains unconfirmed"
+  ],
+  "passed": true
+}
