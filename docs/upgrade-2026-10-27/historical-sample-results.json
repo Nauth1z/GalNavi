@@ -1,0 +1,39 @@
+{
+  "date": "2026-10-27",
+  "historicalRef": "fa81444",
+  "checks": [
+    {
+      "name": "healthy-schema1.json",
+      "inputBytes": 5491,
+      "migratedBytes": 5638,
+      "editedBytes": 5781,
+      "graphPreserved": true,
+      "sourcePreserved": true,
+      "saveAndReopen": true,
+      "firstEditSaved": true,
+      "repairNotice": null
+    },
+    {
+      "name": "stale-progress-schema1.json",
+      "inputBytes": 4813,
+      "migratedBytes": 4675,
+      "editedBytes": 4818,
+      "graphPreserved": true,
+      "sourcePreserved": true,
+      "saveAndReopen": true,
+      "firstEditSaved": true,
+      "repairNotice": "会话“第一周目”（session-88c5bu）：清理 2 条失效进度记录，旧回退历史含失效引用，已重建回退起点（保留当前位置），不能回退至迁移前"
+    },
+    {
+      "name": "large-schema1.json",
+      "inputBytes": 8389925,
+      "migratedBytes": 12584287,
+      "editedBytes": 20973028,
+      "graphPreserved": true,
+      "sourcePreserved": true,
+      "saveAndReopen": true,
+      "firstEditSaved": true,
+      "repairNotice": null
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 mod storage;
+mod codec;
 use std::{collections::BTreeSet, fs, path::{Path, PathBuf}, sync::Mutex};
 use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
@@ -47,10 +48,13 @@ fn list_projects(app: tauri::AppHandle) -> Result<Vec<ProjectSummary>, String> {
     for id in ids {
         let mut summary = ProjectSummary { title: id.clone(), id: id.clone(), updated_at: 0.0, node_count: 0, error: None, notice: None };
         match storage::read_project(&dir.join(format!("{id}.json")), false) {
-            Ok(Some(result)) => { let value = storage::validate(&result.contents)?;
+            Ok(Some(result)) => { let value = storage::validate_read(&result.contents)?;
                 if value["id"].as_str() != Some(&id) { summary.error = Some("项目 ID 与文件不匹配".into()); }
                 else { summary.title = value["title"].as_str().unwrap_or(&id).into(); summary.updated_at = value["updatedAt"].as_f64().unwrap_or(0.0); summary.node_count = value["guide"]["nodes"].as_array().map_or(0, Vec::len);
                     if result.recovered { summary.notice = Some("正式文件不可读；打开时将从有效备份恢复".into()); }
+                    if value["schemaVersion"] == 1 && storage::validate(&result.contents).is_err() {
+                        summary.notice = Some(format!("{}旧版进度含失效引用；打开时将备份并修复受影响会话", if result.recovered { "正式文件不可读；将从有效备份恢复；" } else { "" }));
+                    }
                 }
             },
             Ok(None) => continue,
@@ -101,7 +105,7 @@ fn read_external_json(path: PathBuf) -> Result<String, String> {
     let _lock = PROJECT_IO.lock().map_err(|_| "项目存储锁不可用")?;
     validate_external_json_path(&path)?;
     let metadata = fs::metadata(&path).map_err(|error| format!("无法读取所选文件：{error}"))?;
-    if metadata.len() > MAX_IMPORT_SIZE { return Err("项目文件超过 10 MB 限制".into()); }
+    if metadata.len() > MAX_IMPORT_SIZE { return Err("项目文件超过 32 MiB 限制".into()); }
     fs::read_to_string(path).map_err(|error| format!("无法读取所选文件：{error}"))
 }
 

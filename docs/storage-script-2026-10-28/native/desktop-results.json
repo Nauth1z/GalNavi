@@ -1,0 +1,55 @@
+{
+  "appVersion": "0.3.0",
+  "identifier": "com.galnavi.storageverification.20261027",
+  "productName": "GalNaviStorageVerification",
+  "largeSample": {
+    "fixture": "tests/fixtures/upgrade-020-healthy-schema1.json",
+    "sha256": "310cfa318a84157d05f1ddcd9a594874581d65356611d1cfda905e9bc3e1bc74",
+    "originalBytes": 8389966,
+    "migratedLogicalBytes": 12584328,
+    "firstEditLogicalBytes": 20973069
+  },
+  "checks": [
+    "Real isolated NSIS install and cover install preserve schema 1/2 original bytes",
+    "Native schema 2 migration failure preserves independent original and publishes only after successful retry",
+    "Real desktop schema 1/2 migration preserves graph, notes, layout, associations, progress and exact backups; future schema 4 refused",
+    "Desktop first/continuous source edits and close/restart retain immutable historical snapshots (4195815 -> 8390325 bytes)",
+    "Native export/import commands roundtrip a standalone schema 3 project",
+    "Native schema 2/3 save and read/decode timings collected with the same isolated release binary"
+  ],
+  "nativeTimings": [
+    {
+      "dataset": "ordinary",
+      "format": "schema2",
+      "bytes": 5984,
+      "saveIpcMs": 8.131099999998696,
+      "readIpcAndDecodeMs": 4.29529999999977
+    },
+    {
+      "dataset": "ordinary",
+      "format": "schema3",
+      "bytes": 5999,
+      "saveIpcMs": 8.283699999999953,
+      "readIpcAndDecodeMs": 3.9178000000010798
+    },
+    {
+      "dataset": "large-first-edit",
+      "format": "schema2",
+      "bytes": 20973095,
+      "saveIpcMs": 1240.4732999999978,
+      "readIpcAndDecodeMs": 901.9408000000003
+    },
+    {
+      "dataset": "large-first-edit",
+      "format": "schema3",
+      "bytes": 8390339,
+      "saveIpcMs": 519.8027000000002,
+      "readIpcAndDecodeMs": 378.58410000000003
+    }
+  ],
+  "limits": [
+    "Hidden real Windows/WebView2 app and isolated silent NSIS install/cover install. Interactive installer and OS file-dialog interactions are not automated.",
+    "Native timing samples compare schema 2 and schema 3 with the same new binary; they are not a pre-change binary benchmark."
+  ],
+  "evidence": "E:\\vscodeproject\\GalNavi\\.verification\\storage-script-fresh-20261028\\.verification\\storage-dedup-20261027\\projects"
+}

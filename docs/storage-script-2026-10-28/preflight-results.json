@@ -1,0 +1,100 @@
+{
+  "date": "2026-10-28",
+  "preparation": "New local clone from a bundle of existing commits, overlaid with all current nonignored candidate files; npm ci; matching previously built isolated installer copied in. No historical .verification files copied.",
+  "cwd": "E:\\vscodeproject\\GalNavi\\.verification\\storage-script-fresh-20261028",
+  "historicalVerificationDirectoryAbsent": true,
+  "faultCases": [
+    {
+      "name": "missing package.json",
+      "passed": true,
+      "expectedDiagnostic": "package.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing tests/storage-isolation.conf.json",
+      "passed": true,
+      "expectedDiagnostic": "tests/storage-isolation.conf.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing tests/fixtures/upgrade-020-healthy-schema1.json",
+      "passed": true,
+      "expectedDiagnostic": "tests/fixtures/upgrade-020-healthy-schema1.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing tests/fixtures/upgrade-020-stale-progress-schema1.json",
+      "passed": true,
+      "expectedDiagnostic": "tests/fixtures/upgrade-020-stale-progress-schema1.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing src/storage/serialization.ts",
+      "passed": true,
+      "expectedDiagnostic": "src/storage/serialization.ts",
+      "createdOutput": false
+    },
+    {
+      "name": "missing src/domain/sourceContent.ts",
+      "passed": true,
+      "expectedDiagnostic": "src/domain/sourceContent.ts",
+      "createdOutput": false
+    },
+    {
+      "name": "missing node_modules/esbuild/package.json",
+      "passed": true,
+      "expectedDiagnostic": "node_modules/esbuild/package.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing src-tauri/target/release/bundle/nsis/GalNaviStorageVerification_0.3.0_x64-setup.exe",
+      "passed": true,
+      "expectedDiagnostic": "src-tauri/target/release/bundle/nsis/GalNaviStorageVerification_0.3.0_x64-setup.exe",
+      "createdOutput": false
+    },
+    {
+      "name": "invalid JSON tests/storage-isolation.conf.json",
+      "passed": true,
+      "expectedDiagnostic": "Invalid JSON input tests/storage-isolation.conf.json",
+      "createdOutput": false
+    },
+    {
+      "name": "invalid JSON tests/fixtures/upgrade-020-healthy-schema1.json",
+      "passed": true,
+      "expectedDiagnostic": "Invalid JSON input tests/fixtures/upgrade-020-healthy-schema1.json",
+      "createdOutput": false
+    },
+    {
+      "name": "invalid JSON tests/fixtures/upgrade-020-stale-progress-schema1.json",
+      "passed": true,
+      "expectedDiagnostic": "Invalid JSON input tests/fixtures/upgrade-020-stale-progress-schema1.json",
+      "createdOutput": false
+    },
+    {
+      "name": "missing manual-note fixture content",
+      "passed": true,
+      "expectedDiagnostic": "manual-title/note fixture",
+      "createdOutput": false
+    },
+    {
+      "name": "production identifier rejected",
+      "passed": true,
+      "expectedDiagnostic": "Unexpected isolated bundle identifier",
+      "createdOutput": false
+    },
+    {
+      "name": "missing APPDATA",
+      "passed": true,
+      "expectedDiagnostic": "Missing required environment variable: APPDATA",
+      "createdOutput": false
+    }
+  ],
+  "deterministicPreflightRuns": 2,
+  "largeSample": {
+    "fixture": "tests/fixtures/upgrade-020-healthy-schema1.json",
+    "sha256": "310cfa318a84157d05f1ddcd9a594874581d65356611d1cfda905e9bc3e1bc74",
+    "originalBytes": 8389966,
+    "migratedLogicalBytes": 12584328,
+    "firstEditLogicalBytes": 20973069
+  }
+}

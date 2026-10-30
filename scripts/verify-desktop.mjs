@@ -49,7 +49,7 @@ try {
   await driver.cdp('Page.reload'); await until(() => driver.evaluate(`!!document.querySelector('.project-open')`), 'legacy list'); await driver.evaluate(`document.querySelector('.project-open').click()`);
   await until(() => driver.evaluate(`!!document.querySelector('.view-tabs')`), 'migrated project');
   let persisted = JSON.parse((await driver.invoke('read_project', { projectId: legacy.id })).contents);
-  assert.equal(persisted.schemaVersion, 2); assert.equal(persisted.source.parsedRawText, null); assert.deepEqual(persisted.guide, legacy.guide); assert.deepEqual(persisted.sessions, legacy.sessions);
+  assert.equal(persisted.schemaVersion, 3); assert.equal(persisted.source.parsedRawText, null); assert.deepEqual(persisted.guide, legacy.guide); assert.deepEqual(persisted.sessions, legacy.sessions);
   assert.ok(readdirSync(dataDir).some((name) => name.includes('.migration-')));
   // Create a pending source edit through the real desktop editor and immediately close.
   await driver.evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === '原文').click()`);

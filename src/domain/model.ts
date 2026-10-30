@@ -37,8 +37,9 @@ export interface GuideEdge {
 }
 export interface GuideDocument { nodes: GuideNode[]; edges: GuideEdge[] }
 
+export interface ProgressCheckpoint { visitedNodeIds: string[]; chosenEdgeIds: string[]; completedEndingNodeIds: string[] }
 export type ProgressEvent =
-  | { id: string; type: 'start'; nodeId: string; timestamp: number }
+  | { id: string; type: 'start'; nodeId: string; timestamp: number; checkpoint?: ProgressCheckpoint }
   | { id: string; type: 'advance'; fromNodeId: string; toNodeId: string; edgeId: string; timestamp: number }
   | { id: string; type: 'load'; fromNodeId: string; saveNodeId: string; timestamp: number }
   | { id: string; type: 'rollback'; toNodeId: string; timestamp: number };
@@ -96,7 +97,7 @@ export const guideEdgeSchema = z.object({
 });
 export const guideDocumentSchema = z.object({ nodes: z.array(guideNodeSchema), edges: z.array(guideEdgeSchema) });
 const progressEventSchema = z.discriminatedUnion('type', [
-  z.object({ id: z.string().min(1), type: z.literal('start'), nodeId: z.string(), timestamp: z.number() }),
+  z.object({ id: z.string().min(1), type: z.literal('start'), nodeId: z.string(), timestamp: z.number(), checkpoint: z.object({ visitedNodeIds: z.array(z.string()), chosenEdgeIds: z.array(z.string()), completedEndingNodeIds: z.array(z.string()) }).optional() }),
   z.object({ id: z.string().min(1), type: z.literal('advance'), fromNodeId: z.string(), toNodeId: z.string(), edgeId: z.string(), timestamp: z.number() }),
   z.object({ id: z.string().min(1), type: z.literal('load'), fromNodeId: z.string(), saveNodeId: z.string(), timestamp: z.number() }),
   z.object({ id: z.string().min(1), type: z.literal('rollback'), toNodeId: z.string(), timestamp: z.number() }),

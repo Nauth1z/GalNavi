@@ -1,0 +1,17 @@
+{
+  "appVersion": "0.3.0",
+  "date": "2026-10-27",
+  "historicalRef": "fa81444",
+  "checks": [
+    "legacy stale primary and stale backup: no rollback",
+    "visible per-session repair notice and exact independent original",
+    "node line selection and first source edit without reparse",
+    "saved draft reopens unchanged",
+    "healthy graph/notes/layout/edges/progress retained",
+    "manual graph title does not write source; source edit still synchronizes"
+  ],
+  "limits": [
+    "Isolated production Chromium UI and browser repository; native disk I/O is covered by Rust temporary-directory tests, not an installer upgrade.",
+    "Large-file capacity uses memory repository/native storage tests; browser per-origin storage quotas remain platform dependent."
+  ]
+}

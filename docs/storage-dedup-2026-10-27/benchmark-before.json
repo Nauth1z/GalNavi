@@ -1,0 +1,98 @@
+{
+  "phase": "before",
+  "appVersion": "0.3.0",
+  "samples": 5,
+  "method": "Median; encoding/validation, decoding/migration, synchronous temp write+fsync+backup copy+fsync+replace (including encoding), and file read+decode. JS filesystem procedure, not Tauri IPC; isolated native timings are recorded separately.",
+  "rows": [
+    {
+      "dataset": "ordinary",
+      "stage": "legacy",
+      "bytes": 5491,
+      "encodeMs": 0.04260000000004993,
+      "decodeMs": 0.4057000000000244,
+      "saveMs": 3.533999999999992,
+      "readMs": 0.431699999999978
+    },
+    {
+      "dataset": "ordinary",
+      "stage": "migrated",
+      "bytes": 5638,
+      "encodeMs": 0.22570000000001755,
+      "decodeMs": 0.16559999999998354,
+      "saveMs": 3.4919000000000437,
+      "readMs": 0.348700000000008
+    },
+    {
+      "dataset": "ordinary",
+      "stage": "first-edit",
+      "bytes": 5781,
+      "encodeMs": 0.22289999999998145,
+      "decodeMs": 0.16679999999996653,
+      "saveMs": 3.385499999999979,
+      "readMs": 0.294399999999996
+    },
+    {
+      "dataset": "historical-large",
+      "stage": "legacy",
+      "bytes": 8389925,
+      "encodeMs": 20.606400000000008,
+      "decodeMs": 13.908600000000092,
+      "saveMs": 43.87479999999982,
+      "readMs": 34.94150000000002
+    },
+    {
+      "dataset": "historical-large",
+      "stage": "migrated",
+      "bytes": 12584287,
+      "encodeMs": 36.52980000000002,
+      "decodeMs": 22.597499999999854,
+      "saveMs": 69.56989999999996,
+      "readMs": 52.17269999999985
+    },
+    {
+      "dataset": "historical-large",
+      "stage": "first-edit",
+      "bytes": 20973028,
+      "encodeMs": 74.58730000000014,
+      "decodeMs": 41.23050000000012,
+      "saveMs": 127.24580000000014,
+      "readMs": 94.29899999999998
+    },
+    {
+      "dataset": "varied-long-strings",
+      "stage": "legacy",
+      "bytes": 1072786,
+      "encodeMs": 4.223299999999654,
+      "decodeMs": 3.338300000000345,
+      "saveMs": 11.863500000000386,
+      "readMs": 6.760299999999916
+    },
+    {
+      "dataset": "varied-long-strings",
+      "stage": "migrated",
+      "bytes": 1608796,
+      "encodeMs": 7.183799999999792,
+      "decodeMs": 4.63799999999992,
+      "saveMs": 15.309499999999389,
+      "readMs": 9.114900000000489
+    },
+    {
+      "dataset": "varied-long-strings",
+      "stage": "first-edit",
+      "bytes": 2680833,
+      "encodeMs": 12.801099999999678,
+      "decodeMs": 7.870899999999892,
+      "saveMs": 23.241500000000087,
+      "readMs": 14.80330000000049
+    },
+    {
+      "dataset": "all-unique",
+      "stage": "draft-with-snapshot",
+      "bytes": 1474936,
+      "encodeMs": 6.802099999999882,
+      "decodeMs": 4.21770000000015,
+      "saveMs": 15.019999999999527,
+      "readMs": 8.877700000000004
+    }
+  ]
+}

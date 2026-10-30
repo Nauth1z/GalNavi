@@ -58,6 +58,8 @@ export function loadProgress(session: PlaySession, graph: GuideDocument, now = D
 export function rollbackProgress(session: PlaySession, graph: GuideDocument, now = Date.now()): PlaySession {
   const actionable = [...session.history].reverse().find((event) => event.type !== 'rollback');
   if (!actionable) return session;
+  // A repaired legacy history starts here; earlier references were unavailable.
+  if (actionable.type === 'start' && actionable.checkpoint) return session;
   const remaining = session.history.slice(0, session.history.lastIndexOf(actionable));
   const replayed = replayHistory({ ...session, history: remaining }, graph);
   const toNodeId = replayed.currentNodeId ?? '';
@@ -68,11 +70,16 @@ export function rollbackProgress(session: PlaySession, graph: GuideDocument, now
 export function replayHistory(session: PlaySession, graph: GuideDocument): PlaySession {
   const nodes = getGraphIndex(graph).nodes;
   let currentNodeId: string | undefined;
-  const visited: string[] = [];
-  const chosen: string[] = [];
-  const endings: string[] = [];
+  let visited: string[] = [];
+  let chosen: string[] = [];
+  let endings: string[] = [];
   for (const event of session.history) {
-    if (event.type === 'start') currentNodeId = event.nodeId;
+    if (event.type === 'start') {
+      currentNodeId = event.nodeId;
+      if (event.checkpoint) {
+        visited = [...event.checkpoint.visitedNodeIds]; chosen = [...event.checkpoint.chosenEdgeIds]; endings = [...event.checkpoint.completedEndingNodeIds];
+      }
+    }
     if (event.type === 'advance') {
       visited.push(event.fromNodeId); chosen.push(event.edgeId); currentNodeId = event.toNodeId;
       if (nodes.get(event.toNodeId)?.kind === 'ending') endings.push(event.toNodeId);

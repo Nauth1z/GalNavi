@@ -1,0 +1,49 @@
+{
+  "date": "2026-10-27",
+  "appVersion": "0.3.0",
+  "identifier": "com.galnavi.storageverification.20261027",
+  "productName": "GalNaviStorageVerification",
+  "checks": [
+    "Real isolated NSIS install and cover install preserve schema 1/2 original bytes",
+    "Native schema 2 migration failure preserves independent original and publishes only after successful retry",
+    "Real desktop schema 1/2 migration preserves graph, notes, layout, associations, progress and exact backups; future schema 4 refused",
+    "Desktop first/continuous source edits and close/restart retain immutable historical snapshots (4195779 -> 8390301 bytes)",
+    "Native export/import commands roundtrip a standalone schema 3 project",
+    "Native schema 2/3 save and read/decode timings collected with the same isolated release binary"
+  ],
+  "nativeTimings": [
+    {
+      "dataset": "ordinary",
+      "format": "schema2",
+      "bytes": 5984,
+      "saveIpcMs": 11.270400000001246,
+      "readIpcAndDecodeMs": 5.730900000000474
+    },
+    {
+      "dataset": "ordinary",
+      "format": "schema3",
+      "bytes": 5999,
+      "saveIpcMs": 11.162800000000061,
+      "readIpcAndDecodeMs": 5.095400000000154
+    },
+    {
+      "dataset": "large-first-edit",
+      "format": "schema2",
+      "bytes": 20973071,
+      "saveIpcMs": 1217.8428999999996,
+      "readIpcAndDecodeMs": 849.2489000000005
+    },
+    {
+      "dataset": "large-first-edit",
+      "format": "schema3",
+      "bytes": 8390315,
+      "saveIpcMs": 503.3063000000002,
+      "readIpcAndDecodeMs": 403.77990000000136
+    }
+  ],
+  "limits": [
+    "Hidden real Windows/WebView2 app and isolated silent NSIS install/cover install. Interactive installer and OS file-dialog interactions are not automated.",
+    "Native timing samples compare schema 2 and schema 3 with the same new binary; five-sample pre-change JS/file baselines are in benchmark-before.json."
+  ],
+  "evidence": "E:\\vscodeproject\\GalNavi\\.verification\\storage-dedup-20261027\\projects"
+}

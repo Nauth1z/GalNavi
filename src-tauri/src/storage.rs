@@ -2,7 +2,8 @@
 use serde_json::Value;
 use std::{collections::{HashMap, HashSet}, fs, io::Write, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
-pub const MAX_IMPORT_SIZE: u64 = 10 * 1024 * 1024;
+pub const MAX_IMPORT_SIZE: u64 = 32 * 1024 * 1024;
+const MAX_LEGACY_SIZE: u64 = 10 * 1024 * 1024;
 pub fn validate_id(id: &str) -> Result<(), String> {
     if id.is_empty() || id.len() > 100 || !id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_')) { return Err("项目 ID 不合法".into()); }
     Ok(())
@@ -23,19 +24,29 @@ fn ids(items: &[Value]) -> Result<HashSet<&str>, String> {
     Ok(result)
 }
 
-/// Versions 1 and 2 share this validation; v1's only migration adds an unknown source association.
+/// Writes remain strict. Only the legacy read path admits stale progress references;
+/// the frontend repairs them after preserving the exact schema 1 input.
 pub fn validate(contents: &str) -> Result<Value, String> {
-    if contents.len() as u64 > MAX_IMPORT_SIZE { return Err("项目文件超过 10 MB 限制".into()); }
-    let value: Value = serde_json::from_str(contents).map_err(|_| "项目 JSON 已损坏".to_string())?;
+    validate_internal(contents, false)
+}
+pub fn validate_read(contents: &str) -> Result<Value, String> {
+    validate_internal(contents, true)
+}
+fn validate_internal(contents: &str, allow_legacy_progress: bool) -> Result<Value, String> {
+    if contents.len() as u64 > MAX_IMPORT_SIZE { return Err("项目文件超过 32 MiB 限制".into()); }
+    let mut value: Value = serde_json::from_str(contents).map_err(|_| "项目 JSON 已损坏".to_string())?;
     let version = number(&value, "schemaVersion")?;
-    if version > 2.0 { return Err("需要较新版本的 GalNavi，禁止覆盖此项目".into()); }
-    if version != 1.0 && version != 2.0 { return Err("不支持的项目版本".into()); }
+    if version > crate::codec::DISK_VERSION { return Err("需要较新版本的 GalNavi，禁止覆盖此项目".into()); }
+    if version != 1.0 && version != 2.0 && version != crate::codec::DISK_VERSION { return Err("不支持的项目版本".into()); }
+    if version == 1.0 && contents.len() as u64 > MAX_LEGACY_SIZE { return Err("旧格式项目文件超过 10 MiB 限制".into()); }
+    let legacy_progress = allow_legacy_progress && version == 1.0;
+    if version == crate::codec::DISK_VERSION { value = crate::codec::decode(value)?; }
     validate_id(string(&value, "id")?)?;
     if string(&value, "title")?.is_empty() { return Err(invalid()); }
     number(&value, "createdAt")?; number(&value, "updatedAt")?;
     let source = &value["source"]; string(source, "rawText")?;
     if string(source, "format")? != "plain_text" { return Err(invalid()); }
-    if version == 2.0 && !source.get("parsedRawText").is_some_and(|v| v.is_null() || v.is_string()) { return Err(invalid()); }
+    if version >= 2.0 && !source.get("parsedRawText").is_some_and(|v| v.is_null() || v.is_string()) { return Err(invalid()); }
     optional_string(source, "historicalRawText")?;
     let guide = &value["guide"]; let nodes = array(guide, "nodes")?; let edges = array(guide, "edges")?;
     let node_ids = ids(nodes)?; let edge_ids = ids(edges)?;
@@ -43,6 +54,8 @@ pub fn validate(contents: &str) -> Result<Value, String> {
     let edges_by_id: HashMap<_, _> = edges.iter().map(|edge| Ok((string(edge, "id")?, edge))).collect::<Result<_, String>>()?;
     let require_node = |id: &str| if node_ids.contains(id) { Ok(()) } else { Err(invalid()) };
     let require_edge = |id: &str| if edge_ids.contains(id) { Ok(()) } else { Err(invalid()) };
+    let progress_node = |id: &str| if legacy_progress { Ok(()) } else { require_node(id) };
+    let progress_edge = |id: &str| if legacy_progress { Ok(()) } else { require_edge(id) };
     let mut endings = HashSet::new();
     for node in nodes {
         let kind = string(node, "kind")?;
@@ -73,22 +86,31 @@ pub fn validate(contents: &str) -> Result<Value, String> {
     for session in sessions {
         if string(session, "name")?.is_empty() { return Err(invalid()); }
         number(session, "createdAt")?; number(session, "updatedAt")?;
-        if let Some(id) = session.get("currentNodeId") { require_node(id.as_str().ok_or_else(invalid)?)?; }
-        for id in strings(session, "visitedNodeIds")? { require_node(id)?; }
-        for id in strings(session, "chosenEdgeIds")? { require_edge(id)?; }
-        for id in strings(session, "completedEndingNodeIds")? { if !endings.contains(id) { return Err(invalid()); } }
+        if let Some(id) = session.get("currentNodeId") { progress_node(id.as_str().ok_or_else(invalid)?)?; }
+        for id in strings(session, "visitedNodeIds")? { progress_node(id)?; }
+        for id in strings(session, "chosenEdgeIds")? { progress_edge(id)?; }
+        for id in strings(session, "completedEndingNodeIds")? { if !legacy_progress && !endings.contains(id) { return Err(invalid()); } }
         let history = array(session, "history")?; ids(history)?;
         for event in history {
             number(event, "timestamp")?;
             match string(event, "type")? {
-                "start" => require_node(string(event, "nodeId")?)?,
-                "advance" => { require_node(string(event, "fromNodeId")?)?; require_node(string(event, "toNodeId")?)?; let id = string(event, "edgeId")?; require_edge(id)?; let edge = edges_by_id.get(id).ok_or_else(invalid)?;
-                    if edge["source"] != event["fromNodeId"] || edge["target"] != event["toNodeId"] || edge["kind"] == "load_reference" { return Err(invalid()); }
+                "start" => {
+                    progress_node(string(event, "nodeId")?)?;
+                    if let Some(checkpoint) = event.get("checkpoint") {
+                        for id in strings(checkpoint, "visitedNodeIds")? { progress_node(id)?; }
+                        for id in strings(checkpoint, "chosenEdgeIds")? { progress_edge(id)?; }
+                        for id in strings(checkpoint, "completedEndingNodeIds")? { if !legacy_progress && !endings.contains(id) { return Err(invalid()); } }
+                    }
                 },
-                "load" => { let from = string(event, "fromNodeId")?; let save = string(event, "saveNodeId")?; require_node(from)?; require_node(save)?;
-                    if nodes_by_id.get(from).ok_or_else(invalid)?["kind"] != "load" || nodes_by_id.get(save).ok_or_else(invalid)?["kind"] != "save" { return Err(invalid()); }
+                "advance" => { progress_node(string(event, "fromNodeId")?)?; progress_node(string(event, "toNodeId")?)?; let id = string(event, "edgeId")?; progress_edge(id)?;
+                    if !legacy_progress { let edge = edges_by_id.get(id).ok_or_else(invalid)?;
+                        if edge["source"] != event["fromNodeId"] || edge["target"] != event["toNodeId"] || edge["kind"] == "load_reference" { return Err(invalid()); }
+                    }
                 },
-                "rollback" => { let id = string(event, "toNodeId")?; if !id.is_empty() { require_node(id)?; } },
+                "load" => { let from = string(event, "fromNodeId")?; let save = string(event, "saveNodeId")?; progress_node(from)?; progress_node(save)?;
+                    if !legacy_progress && (nodes_by_id.get(from).ok_or_else(invalid)?["kind"] != "load" || nodes_by_id.get(save).ok_or_else(invalid)?["kind"] != "save") { return Err(invalid()); }
+                },
+                "rollback" => { let id = string(event, "toNodeId")?; if !id.is_empty() { progress_node(id)?; } },
                 _ => return Err(invalid()),
             }
         }
@@ -105,10 +127,10 @@ pub fn validate(contents: &str) -> Result<Value, String> {
 }
 
 pub fn read_text(path: &Path) -> Result<String, String> {
-    if fs::metadata(path).map_err(|e| format!("无法读取项目：{e}"))?.len() > MAX_IMPORT_SIZE { return Err("项目文件超过 10 MB 限制".into()); }
+    if fs::metadata(path).map_err(|e| format!("无法读取项目：{e}"))?.len() > MAX_IMPORT_SIZE { return Err("项目文件超过 32 MiB 限制".into()); }
     fs::read_to_string(path).map_err(|e| format!("无法读取项目：{e}"))
 }
-fn future(contents: &str) -> bool { serde_json::from_str::<Value>(contents).ok().and_then(|v| v["schemaVersion"].as_f64()).is_some_and(|v| v > 2.0) }
+fn future(contents: &str) -> bool { serde_json::from_str::<Value>(contents).ok().and_then(|v| v["schemaVersion"].as_f64()).is_some_and(|v| v > crate::codec::DISK_VERSION) }
 
 // Oversized files are probed without loading their payload. Normal reads keep
 // the size limit; this streaming probe only prevents a schema downgrade.
@@ -120,7 +142,7 @@ fn future_on_disk(path: &Path) -> Result<bool, String> {
         fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { f.write_str("project object") }
         fn visit_map<M: MapAccess<'de>>(self, mut map: M) -> Result<bool, M::Error> {
             while let Some(key) = map.next_key::<String>()? {
-                if key == "schemaVersion" { if map.next_value::<f64>()? > 2.0 { return Ok(true); } }
+                if key == "schemaVersion" { if map.next_value::<f64>()? > crate::codec::DISK_VERSION { return Ok(true); } }
                 else { map.next_value::<IgnoredAny>()?; }
             }
             Ok(false)
@@ -155,7 +177,7 @@ fn sync_write(path: &Path, contents: &[u8]) -> Result<(), String> {
 }
 pub fn independent_backup(target: &Path, reason: &str) -> Result<(), String> {
     if !target.exists() { return Ok(()); }
-    let contents = read_text(target)?; validate(&contents)?;
+    let contents = read_text(target)?; validate_read(&contents)?;
     let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "系统时间无效")?.as_nanos();
     let path = target.with_extension(format!("json.{reason}-{stamp}.bak"));
     sync_write(&path, contents.as_bytes())
@@ -168,7 +190,7 @@ pub fn atomic_write(target: &Path, contents: &str) -> Result<(), String> {
     sync_write(&temporary, contents.as_bytes())?;
     // Copy, never move the only verified file. An invalid primary must not rotate a valid backup.
     let local_name = target.file_stem().and_then(|name| name.to_str()) == candidate["id"].as_str();
-    if let Some(previous) = previous.filter(|p| validate(p).is_ok_and(|value| !local_name || value["id"] == candidate["id"])) {
+    if let Some(previous) = previous.filter(|p| validate_read(p).is_ok_and(|value| !local_name || value["id"] == candidate["id"])) {
         let next_backup = target.with_extension("json.bak.next"); sync_write(&next_backup, previous.as_bytes())?;
         if backup.exists() { fs::remove_file(&backup).map_err(|e| format!("无法轮换备份：{e}"))?; }
         fs::rename(next_backup, &backup).map_err(|e| format!("无法创建备份：{e}"))?;
@@ -198,13 +220,148 @@ pub fn read_project(target: &Path, restore: bool) -> Result<Option<ReadResult>, 
 }
 
 fn validate_for_path(contents: &str, target: &Path) -> Result<(), String> {
-    let value = validate(contents)?;
+    let value = validate_read(contents)?;
     if value["id"].as_str() != target.file_stem().and_then(|name| name.to_str()) { return Err("项目 ID 与文件不匹配".into()); } Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test] fn shared_schema_three_fixture_decodes_exact_text_and_progress_checkpoint() {
+        let dto = include_str!("../../tests/fixtures/schema3-dto.json");
+        let business: Value = serde_json::from_str(include_str!("../../tests/fixtures/schema3-business.json")).unwrap();
+        assert_eq!(validate(dto).unwrap(), business);
+        let d = Directory::new(); let p = d.0.join("legacy-public-fixture.json"); atomic_write(&p, dto).unwrap();
+        assert_eq!(read_project(&p, true).unwrap().unwrap().contents, dto);
+    }
+    #[test] fn schema_three_rejects_nested_tables_extra_reference_keys_and_invalid_snapshot_refs() {
+        let original: Value = serde_json::from_str(include_str!("../../tests/fixtures/schema3-dto.json")).unwrap();
+        for table in [serde_json::json!([{"$text":0}]), serde_json::json!([null]), serde_json::json!({"0":"text"})] {
+            let mut bad = original.clone(); bad["texts"] = table; assert!(validate(&bad.to_string()).err().unwrap().contains("文本"));
+        }
+        let mut bad = original.clone(); bad["source"]["rawText"] = serde_json::json!({"$text":0,"extra":1});
+        assert!(validate(&bad.to_string()).is_err());
+        let mut bad = original.clone(); bad["guide"]["nodes"][2]["sourceContent"]["manualDetail"] = serde_json::json!({"$text":999});
+        assert!(validate(&bad.to_string()).err().unwrap().contains("文本"));
+        let mut bad = original; bad["texts"] = serde_json::json!(vec!["";100001]); assert!(validate(&bad.to_string()).is_err());
+    }
+    #[test] fn schema_three_backup_recovers_but_schema_four_primary_is_not_rolled_back() {
+        let dto = include_str!("../../tests/fixtures/schema3-dto.json"); let d = Directory::new(); let p = d.0.join("legacy-public-fixture.json");
+        fs::write(&p, "{").unwrap(); fs::write(p.with_extension("json.bak"), dto).unwrap();
+        assert!(read_project(&p, true).unwrap().unwrap().recovered); assert_eq!(read_text(&p).unwrap(), dto);
+        let mut future: Value = serde_json::from_str(dto).unwrap(); future["schemaVersion"] = serde_json::json!(4);
+        fs::write(&p, future.to_string()).unwrap();
+        assert!(read_project(&p, true).err().unwrap().contains("较新版本")); assert!(atomic_write(&p, dto).is_err());
+        assert_eq!(read_text(&p).unwrap(), future.to_string());
+        assert_eq!(read_text(&p.with_extension("json.bak")).unwrap(), dto);
+    }
+    #[test] fn schema_three_resolves_flat_texts_and_preserves_backup_bytes() {
+        let d = Directory::new(); let p = d.target(); let original = project(2); fs::write(&p, &original).unwrap();
+        let mut dto: Value = serde_json::from_str(&original).unwrap();
+        dto["schemaVersion"] = serde_json::json!(3); dto["texts"] = serde_json::json!(["exact \r\n text"]);
+        dto["source"]["rawText"] = serde_json::json!({"$text":0}); dto["source"]["parsedRawText"] = serde_json::json!({"$text":0});
+        assert_eq!(validate(&dto.to_string()).unwrap()["source"]["rawText"], "exact \r\n text");
+        independent_backup(&p, "migration").unwrap(); atomic_write(&p, &dto.to_string()).unwrap();
+        assert_eq!(read_project(&p, true).unwrap().unwrap().contents, dto.to_string());
+        assert_eq!(read_text(&p.with_extension("json.bak")).unwrap(), original);
+    }
+    #[test] fn schema_three_rejects_bad_reference_without_changing_primary() {
+        let d = Directory::new(); let p = d.target(); let original = project(2); fs::write(&p, &original).unwrap();
+        let mut dto: Value = serde_json::from_str(&original).unwrap();
+        dto["schemaVersion"] = serde_json::json!(3); dto["texts"] = serde_json::json!(["valid"]);
+        for index in [serde_json::json!(-1), serde_json::json!(1), serde_json::json!(0.5), serde_json::json!("0"), Value::Null, serde_json::json!({"$text":0})] {
+            dto["source"]["rawText"] = serde_json::json!({"$text":index});
+            assert!(atomic_write(&p, &dto.to_string()).err().unwrap().contains("文本"));
+            assert_eq!(read_text(&p).unwrap(), original);
+        }
+    }
+    #[test] fn schema_three_checks_expansion_before_copying_references() {
+        let mut dto: Value = serde_json::from_str(&project(2)).unwrap(); dto["schemaVersion"] = serde_json::json!(3);
+        dto["texts"] = serde_json::json!(["x".repeat(2 * 1024 * 1024)]);
+        dto["guide"]["nodes"] = serde_json::json!((0..20).map(|i| serde_json::json!({"id":format!("n{i}"),"kind":"step","label":{"$text":0},"parseConfidence":1,"parseWarnings":[],"userEdited":false})).collect::<Vec<_>>());
+        assert!(validate(&dto.to_string()).err().unwrap().contains("展开"));
+    }
+    const HISTORICAL_STALE: &str = include_str!("../../tests/fixtures/upgrade-020-stale-progress-schema1.json");
+    #[test] fn historical_stale_primary_and_backup_are_read_without_rollback() {
+        let d = Directory::new(); let p = d.0.join("project-cxm2hj.json");
+        fs::write(&p, HISTORICAL_STALE).unwrap(); fs::write(p.with_extension("json.bak"), HISTORICAL_STALE).unwrap();
+        let listing = read_project(&p, false).unwrap().unwrap(); assert!(!listing.recovered);
+        let opened = read_project(&p, true).unwrap().unwrap(); assert_eq!(opened.contents, HISTORICAL_STALE); assert!(!opened.recovered);
+        independent_backup(&p, "migration").unwrap();
+        let preserved = fs::read_dir(&d.0).unwrap().map(|e| e.unwrap().path()).find(|p| p.to_string_lossy().contains("migration-")).unwrap();
+        assert_eq!(fs::read_to_string(preserved).unwrap(), HISTORICAL_STALE);
+        assert_eq!(fs::read_to_string(&p).unwrap(), HISTORICAL_STALE);
+    }
+    #[test] fn migrated_large_historical_project_saves_and_reopens_with_baseline() {
+        let d = Directory::new(); let p = d.target(); let raw = format!("# {}", "x".repeat(4 * 1024 * 1024));
+        let mut legacy: Value = serde_json::from_str(&project(1)).unwrap();
+        legacy["source"]["rawText"] = serde_json::json!(raw);
+        legacy["guide"]["nodes"] = serde_json::json!([{"id":"section","kind":"section","label":raw,"source":{"startLine":1,"endLine":1},"parseConfidence":0.86,"parseWarnings":[],"userEdited":false}]);
+        let original = serde_json::to_string_pretty(&legacy).unwrap(); assert!(original.len() < 10 * 1024 * 1024);
+        fs::write(&p, &original).unwrap(); independent_backup(&p, "migration").unwrap();
+        legacy["schemaVersion"] = serde_json::json!(2); legacy["source"]["parsedRawText"] = Value::Null;
+        legacy["source"]["historicalRawText"] = serde_json::json!(raw);
+        let migrated = serde_json::to_string_pretty(&legacy).unwrap(); assert!(migrated.len() > 10 * 1024 * 1024);
+        atomic_write(&p, &migrated).unwrap(); assert_eq!(read_project(&p, true).unwrap().unwrap().contents, migrated);
+        assert_eq!(fs::read_to_string(p.with_extension("json.bak")).unwrap(), original);
+        legacy["source"]["rawText"] = serde_json::json!(format!("{raw} edited"));
+        atomic_write(&p, &legacy.to_string()).unwrap();
+        assert_eq!(read_project(&p, true).unwrap().unwrap().contents, legacy.to_string());
+    }
+    #[test] fn historical_stale_backup_only_or_truncated_primary_recovers_exact_original() {
+        for primary in [None, Some("{")] {
+            let d = Directory::new(); let p = d.0.join("project-cxm2hj.json");
+            if let Some(contents) = primary { fs::write(&p, contents).unwrap(); }
+            fs::write(p.with_extension("json.bak"), HISTORICAL_STALE).unwrap();
+            assert!(read_project(&p, false).unwrap().unwrap().recovered);
+            assert_eq!(read_project(&p, true).unwrap().unwrap().contents, HISTORICAL_STALE);
+            assert_eq!(fs::read_to_string(p.with_extension("json.bak")).unwrap(), HISTORICAL_STALE);
+            independent_backup(&p, "migration").unwrap();
+        }
+    }
+    #[test] fn failed_migration_preserves_historical_primary_backup_and_independent_original() {
+        let d = Directory::new(); let p = d.0.join("project-cxm2hj.json");
+        fs::write(&p, HISTORICAL_STALE).unwrap(); fs::write(p.with_extension("json.bak"), HISTORICAL_STALE).unwrap();
+        independent_backup(&p, "migration").unwrap(); fs::create_dir(p.with_extension("json.tmp")).unwrap();
+        let mut migrated: Value = serde_json::from_str(HISTORICAL_STALE).unwrap();
+        migrated["schemaVersion"] = serde_json::json!(2); migrated["source"]["parsedRawText"] = Value::Null;
+        migrated["sessions"] = serde_json::json!([]); migrated.as_object_mut().unwrap().remove("activeSessionId");
+        assert!(atomic_write(&p, &migrated.to_string()).is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), HISTORICAL_STALE);
+        assert_eq!(fs::read_to_string(p.with_extension("json.bak")).unwrap(), HISTORICAL_STALE);
+        let original = fs::read_dir(&d.0).unwrap().map(|e| e.unwrap().path()).find(|p| p.to_string_lossy().contains("migration-")).unwrap();
+        assert_eq!(fs::read_to_string(original).unwrap(), HISTORICAL_STALE);
+    }
+    #[test] fn legacy_read_exception_does_not_allow_structural_damage_or_newer_stale_progress() {
+        let original: Value = serde_json::from_str(HISTORICAL_STALE).unwrap();
+        let mut damaged = original.clone(); damaged["guide"]["edges"][0]["target"] = serde_json::json!("missing");
+        assert!(validate_read(&damaged.to_string()).is_err());
+        let mut damaged = original.clone(); let duplicate = damaged["sessions"][0]["history"][0].clone();
+        damaged["sessions"][0]["history"].as_array_mut().unwrap().push(duplicate); assert!(validate_read(&damaged.to_string()).is_err());
+        let mut newer = original.clone(); newer["schemaVersion"] = serde_json::json!(2); newer["source"]["parsedRawText"] = Value::Null;
+        assert!(validate_read(&newer.to_string()).is_err());
+        newer["schemaVersion"] = serde_json::json!(99); assert!(validate_read(&newer.to_string()).err().unwrap().contains("较新版本"));
+        let mut oversized = original; oversized["source"]["rawText"] = serde_json::json!("x".repeat(MAX_LEGACY_SIZE as usize));
+        assert!(validate_read(&oversized.to_string()).err().unwrap().contains("10 MiB"));
+    }
+    #[test] fn healthy_historical_fixture_is_returned_without_any_rewrite() {
+        let original = include_str!("../../tests/fixtures/upgrade-020-healthy-schema1.json");
+        let d = Directory::new(); let p = d.0.join("project-cxm2hj.json"); fs::write(&p, original).unwrap();
+        assert_eq!(read_project(&p, true).unwrap().unwrap().contents, original);
+        assert_eq!(validate_read(original).unwrap(), validate(original).unwrap());
+        assert_eq!(fs::read_to_string(&p).unwrap(), original);
+    }
+    #[test] fn migrated_checkpoint_survives_native_save_and_is_strictly_validated() {
+        let mut value: Value = serde_json::from_str(include_str!("../../tests/fixtures/upgrade-020-healthy-schema1.json")).unwrap();
+        value["schemaVersion"] = serde_json::json!(2); value["source"]["parsedRawText"] = Value::Null;
+        value["sessions"][0]["history"] = serde_json::json!([{"id":"migration-start","type":"start","nodeId":"step-dwt5la","timestamp":3,"checkpoint":{"visitedNodeIds":["root-12whfwz"],"chosenEdgeIds":["edge-1vy2eiq"],"completedEndingNodeIds":["ending-1v9dt3q"]}}]);
+        let d = Directory::new(); let p = d.0.join("project-cxm2hj.json"); atomic_write(&p, &value.to_string()).unwrap();
+        assert_eq!(validate_read(&read_project(&p, true).unwrap().unwrap().contents).unwrap(), value);
+        value["sessions"][0]["history"][0]["checkpoint"]["visitedNodeIds"] = serde_json::json!(["missing"]);
+        assert!(validate_read(&value.to_string()).is_err()); assert!(atomic_write(&p, &value.to_string()).is_err());
+        value["sessions"][0]["history"][0]["checkpoint"] = serde_json::json!({"visitedNodeIds":[]});
+        assert!(validate_read(&value.to_string()).is_err());
+    }
     #[test] fn oversized_primary_recovers_from_verified_backup() {
         let d = Directory::new(); let p = d.target(); let backup = project(2);
         let mut oversized = validate(&project(2)).unwrap(); oversized["source"]["rawText"] = serde_json::json!("x".repeat(MAX_IMPORT_SIZE as usize + 1));

@@ -1,0 +1,7 @@
+{
+  "productName": "GalNaviStorageVerification",
+  "identifier": "com.galnavi.storageverification.20261027",
+  "app": {
+    "windows": [{ "label": "main", "title": "GalNavi storage verification only", "width": 1280, "height": 850, "visible": false, "decorations": false }]
+  }
+}

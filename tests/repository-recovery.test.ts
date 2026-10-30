@@ -11,15 +11,15 @@ describe('repository recovery, migrations and structural validation', () => {
     const project = importProjectJson(JSON.stringify(legacyFixture)); expect(project.guide).toEqual(legacyFixture.guide); expect(project.sessions).toEqual(legacyFixture.sessions); expect(project.source.parsedRawText).toBeNull();
   });
   beforeEach(() => localStorage.clear());
-  it.each([1, 2])('recovers a truncated primary on the first get and migrates a schema %s backup', async (version) => {
+  it.each([1, 2, 3])('recovers a truncated primary on the first get and migrates a schema %s backup', async (version) => {
     const repo = new BrowserProjectRepository(); const p = fresh(); const key = `galnavi.project.${p.id}`;
-    const backup = version === 1 ? JSON.stringify({ ...p, schemaVersion: 1, source: { rawText: p.source.rawText, format: 'plain_text' } }) : exportProjectJson(p);
+    const backup = version === 1 ? JSON.stringify({ ...p, schemaVersion: 1, source: { rawText: p.source.rawText, format: 'plain_text' } }) : version === 2 ? JSON.stringify(p) : exportProjectJson(p);
     localStorage.setItem(key, '{"schemaVersion":'); localStorage.setItem(`${key}.bak`, backup);
     const recovered = (await repo.get(p.id))!;
     expect(recovered.guide).toEqual(p.guide); expect(recovered.sessions).toEqual(p.sessions);
-    expect(JSON.parse(localStorage.getItem(key)!).schemaVersion).toBe(2);
+    expect(JSON.parse(localStorage.getItem(key)!).schemaVersion).toBe(3);
     expect(() => importProjectJson(localStorage.getItem(`${key}.bak`)!)).not.toThrow();
-    if (version === 1) {
+    if (version < 3) {
       const independent = Object.keys(localStorage).find((key) => key.includes('.migration.'))!;
       expect(localStorage.getItem(independent)).toBe(backup);
     }
@@ -71,8 +71,8 @@ describe('repository recovery, migrations and structural validation', () => {
   it('accepts graph diagnostics that users can repair and rejects oversized imports', () => {
     const p = fresh(); p.guide.edges = []; // Isolated nodes/unmatched LOAD are diagnostics, not dangling IDs.
     expect(() => importProjectJson(JSON.stringify(p))).not.toThrow();
-    expect(() => importProjectJson(' '.repeat(10 * 1024 * 1024 + 1))).toThrow('10 MB');
-    p.source.rawText = 'a'.repeat(10 * 1024 * 1024);
-    expect(() => exportProjectJson(p)).toThrow('10 MB');
+    expect(() => importProjectJson(' '.repeat(32 * 1024 * 1024 + 1))).toThrow('32 MiB');
+    p.source.rawText = 'a'.repeat(32 * 1024 * 1024);
+    expect(() => exportProjectJson(p)).toThrow('32 MiB');
   });
 });

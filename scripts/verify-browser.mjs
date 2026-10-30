@@ -4,9 +4,11 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync
 import { tmpdir } from 'node:os';
 import { basename, join, resolve, sep } from 'node:path';
 import assert from 'node:assert/strict';
+import { build } from 'esbuild';
 
 const appVersion = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
 const artifactDir = resolve(process.argv[2] ?? `docs/release-${appVersion}`);
+const codec = await build({ stdin: { contents: "export { importProjectJson } from './src/storage/serialization';", resolveDir: process.cwd() }, bundle: true, platform: 'browser', format: 'iife', globalName: 'verificationCodec', write: false });
 
 const browserPath = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const profile = mkdtempSync(join(tmpdir(), 'galnavi-browser-test-'));
@@ -32,6 +34,7 @@ try {
   const enter = async (selector, text) => { await evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`); await key('a', 2); await cdp('Input.insertText', { text }); };
   const screenshot = async (name) => { const result = await cdp('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(artifactDir, `${name}.png`), Buffer.from(result.data, 'base64')); };
   await cdp('Page.enable'); await cdp('Network.enable');
+  await cdp('Page.addScriptToEvaluateOnNewDocument', { source: codec.outputFiles[0].text });
   await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
   console.log('Waiting for Vite');
   await until(async () => { try { return (await fetch('http://127.0.0.1:1421')).ok; } catch { return false; } }, 'Vite');
@@ -159,7 +162,7 @@ try {
   assert.equal(await evaluate(`(() => { const area = document.querySelector('[aria-label="编辑攻略原文"]'); return area.value.slice(area.selectionStart, area.selectionEnd); })()`), 'SAVE 1');
   console.log('Checking legacy locations without reparsing');
   const legacyText = '第一章\nSAVE 1\nLOAD 1\nTRUE END';
-  const storedProject = () => evaluate(`JSON.parse(localStorage.getItem(Object.keys(localStorage).find(key => key.startsWith('galnavi.project.') && !key.endsWith('.bak'))))`);
+  const storedProject = () => evaluate(`verificationCodec.importProjectJson(localStorage.getItem(Object.keys(localStorage).find(key => key.startsWith('galnavi.project.') && !key.endsWith('.bak'))))`);
   await evaluate(`(() => { const key = Object.keys(localStorage).find(key => key.startsWith('galnavi.project.') && !key.endsWith('.bak')); const project = JSON.parse(localStorage.getItem(key)); project.source.rawText = ${JSON.stringify(legacyText)}; project.source.parsedRawText = null; delete project.source.historicalRawText; project.guide.nodes.find(node => node.kind === 'save').userEdited = true; localStorage.setItem(key, JSON.stringify(project)); })()`);
   const legacyBefore = await storedProject();
   const reopenLegacy = async () => {

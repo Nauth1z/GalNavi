@@ -10,7 +10,7 @@ import { validateGraph } from '../domain/validation';
 import { parseGuide } from '../parser';
 import { saveQueue, type SaveStatus } from '../storage/saveQueue';
 import { applyPositions, layoutGuide } from '../layout/elkLayout';
-import { ProgressReferenceError, validateIntegrity } from '../storage/serialization';
+import { ProgressReferenceError, projectReadNotice, validateIntegrity } from '../storage/serialization';
 import { useProjectListStore } from './projectListStore';
 import { requestCurrentProjectFocus, setSourceLocationResolver, useUiStore } from './uiStore';
 
@@ -79,6 +79,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
   const state: WorkspaceState = {
   diagnostics: [], ignoredDiagnosticIds: [], pendingBranchEdgeIds: [], saving: false, saveStatus: 'saved', rebuilding: false, guideHistory: [], guideFuture: [],
   open: (project, diagnostics) => {
+    const migrationNotice = projectReadNotice(project);
     const oldId = get().project?.id;
     if (oldId && oldId !== project.id) { void saveQueue.flush(oldId).then(() => { if (get().project?.id !== oldId) saveQueue.release(oldId); }).catch(() => undefined); }
     project = ensureHistoricalSourceBaseline(saveQueue.seed(ensureHistoricalSourceBaseline(project)));
@@ -86,6 +87,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     lastEdit = undefined;
     set({ project, diagnostics: diagnostics ?? project.diagnostics ?? validateGraph(project.guide), ignoredDiagnosticIds: project.ignoredDiagnosticIds ?? [], pendingBranchEdgeIds: [], saving: status.status === 'saving', saveStatus: status.status, saveError: status.error, guideHistory: [], guideFuture: [] });
     const ui = useUiStore.getState();
+    if (migrationNotice) ui.setError(migrationNotice);
     ui.setGraphMode('edit');
     ui.selectNode();
     requestCurrentProjectFocus(project);

@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "id": "project-cxm2hj",
+  "title": "升级保留原文人工图和进度",
+  "source": {
+    "rawText": "序章\n步骤甲\n步骤乙\nSAVE 1\n1. 甲路线\nGOOD END\nLOAD 1\n2. 乙路线\nBAD END",
+    "format": "plain_text"
+  },
+  "guide": {
+    "nodes": [
+      {
+        "id": "root-12whfwz",
+        "kind": "root",
+        "label": "开始",
+        "parseConfidence": 1,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "section-megmx8",
+        "kind": "section",
+        "label": "序章",
+        "source": {
+          "startLine": 1,
+          "endLine": 1
+        },
+        "parseConfidence": 0.93,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "step-112ukle",
+        "kind": "step",
+        "label": "人工修正标题",
+        "detail": "必须保留的人工备注",
+        "source": {
+          "startLine": 2,
+          "endLine": 2
+        },
+        "parseConfidence": 0.72,
+        "parseWarnings": [],
+        "userEdited": true,
+        "position": {
+          "x": 321,
+          "y": 654
+        }
+      },
+      {
+        "id": "step-dwt5la",
+        "kind": "step",
+        "label": "步骤乙",
+        "source": {
+          "startLine": 3,
+          "endLine": 3
+        },
+        "parseConfidence": 0.72,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "save-1g2h0ur",
+        "kind": "save",
+        "label": "SAVE 1",
+        "saveSlot": "1",
+        "source": {
+          "startLine": 4,
+          "endLine": 4
+        },
+        "parseConfidence": 0.98,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "section-dv7xxl",
+        "kind": "section",
+        "label": "1. 甲路线",
+        "source": {
+          "startLine": 5,
+          "endLine": 5
+        },
+        "parseConfidence": 0.86,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "ending-1v9dt3q",
+        "kind": "ending",
+        "label": "GOOD END",
+        "endingType": "good",
+        "source": {
+          "startLine": 6,
+          "endLine": 6
+        },
+        "parseConfidence": 0.97,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "load-ut3i3t",
+        "kind": "load",
+        "label": "LOAD 1",
+        "saveSlot": "1",
+        "source": {
+          "startLine": 7,
+          "endLine": 7
+        },
+        "parseConfidence": 0.98,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "section-gbovm5",
+        "kind": "section",
+        "label": "2. 乙路线",
+        "source": {
+          "startLine": 8,
+          "endLine": 8
+        },
+        "parseConfidence": 0.86,
+        "parseWarnings": [],
+        "userEdited": false
+      },
+      {
+        "id": "ending-1epwuw6",
+        "kind": "ending",
+        "label": "BAD END",
+        "endingType": "bad",
+        "source": {
+          "startLine": 9,
+          "endLine": 9
+        },
+        "parseConfidence": 0.97,
+        "parseWarnings": [],
+        "userEdited": false
+      }
+    ],
+    "edges": [
+      {
+        "id": "edge-1vy2eiq",
+        "source": "root-12whfwz",
+        "target": "section-megmx8",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-gx5828",
+        "source": "section-megmx8",
+        "target": "step-112ukle",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-1kyndef",
+        "source": "step-112ukle",
+        "target": "step-dwt5la",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-7gpdur",
+        "source": "step-dwt5la",
+        "target": "save-1g2h0ur",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-ls100q",
+        "source": "save-1g2h0ur",
+        "target": "section-dv7xxl",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-13pwj6s",
+        "source": "section-dv7xxl",
+        "target": "ending-1v9dt3q",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-tvcxz1",
+        "source": "save-1g2h0ur",
+        "target": "section-gbovm5",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-19oxwks",
+        "source": "section-gbovm5",
+        "target": "ending-1epwuw6",
+        "kind": "progress"
+      },
+      {
+        "id": "edge-1nh1s91",
+        "source": "load-ut3i3t",
+        "target": "save-1g2h0ur",
+        "kind": "load_reference",
+        "label": "LOAD 1"
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "id": "session-88c5bu",
+      "name": "第一周目",
+      "currentNodeId": "step-dwt5la",
+      "visitedNodeIds": [
+        "step-112ukle"
+      ],
+      "chosenEdgeIds": [
+        "edge-1kyndef"
+      ],
+      "completedEndingNodeIds": [],
+      "history": [
+        {
+          "id": "event-hd45jv",
+          "type": "start",
+          "nodeId": "root-12whfwz",
+          "timestamp": 1
+        },
+        {
+          "id": "event-r1qkzn",
+          "type": "start",
+          "nodeId": "step-112ukle",
+          "timestamp": 1793002629020
+        },
+        {
+          "id": "event-1v0wyvj",
+          "type": "advance",
+          "fromNodeId": "step-112ukle",
+          "toNodeId": "step-dwt5la",
+          "edgeId": "edge-1kyndef",
+          "timestamp": 1793002629021
+        }
+      ],
+      "createdAt": 1,
+      "updatedAt": 1793002629021
+    }
+  ],
+  "activeSessionId": "session-88c5bu",
+  "createdAt": 1,
+  "updatedAt": 1793002629021
+}

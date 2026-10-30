@@ -1,0 +1,180 @@
+{
+  "schemaVersion": 2,
+  "id": "legacy-public-fixture",
+  "title": "公开旧格式迁移样本",
+  "source": {
+    "rawText": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\n",
+    "parsedRawText": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\noriginal",
+    "historicalRawText": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\noriginal",
+    "format": "plain_text"
+  },
+  "guide": {
+    "nodes": [
+      {
+        "id": "root",
+        "kind": "root",
+        "label": "开始",
+        "parseConfidence": 1,
+        "parseWarnings": [],
+        "userEdited": false,
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "save",
+        "kind": "save",
+        "label": "SAVE 1",
+        "saveSlot": "1",
+        "source": {
+          "startLine": 1,
+          "endLine": 1
+        },
+        "parseConfidence": 1,
+        "parseWarnings": [],
+        "userEdited": false,
+        "position": {
+          "x": 20,
+          "y": 100
+        }
+      },
+      {
+        "id": "step",
+        "kind": "step",
+        "label": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\n",
+        "detail": "",
+        "source": {
+          "startLine": 2,
+          "endLine": 2
+        },
+        "parseConfidence": 0.8,
+        "parseWarnings": [],
+        "userEdited": true,
+        "position": {
+          "x": 40,
+          "y": 200
+        },
+        "sourceContent": {
+          "rawText": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\noriginal",
+          "label": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\noriginal",
+          "detail": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\n",
+          "manualDetail": "",
+          "derivedDetail": "0: exact 原文 \\ \"\t\r\n1: exact 原文 \\ \"\t\r\n2: exact 原文 \\ \"\t\r\n3: exact 原文 \\ \"\t\r\n4: exact 原文 \\ \"\t\r\n5: exact 原文 \\ \"\t\r\n6: exact 原文 \\ \"\t\r\n7: exact 原文 \\ \"\t\r\n8: exact 原文 \\ \"\t\r\n9: exact 原文 \\ \"\t\r\n10: exact 原文 \\ \"\t\r\n11: exact 原文 \\ \"\t\r\n12: exact 原文 \\ \"\t\r\n13: exact 原文 \\ \"\t\r\n14: exact 原文 \\ \"\t\r\n15: exact 原文 \\ \"\t\r\n16: exact 原文 \\ \"\t\r\n17: exact 原文 \\ \"\t\r\n18: exact 原文 \\ \"\t\r\n19: exact 原文 \\ \"\t\r\n20: exact 原文 \\ \"\t\r\n21: exact 原文 \\ \"\t\r\n22: exact 原文 \\ \"\t\r\n23: exact 原文 \\ \"\t\r\n24: exact 原文 \\ \"\t\r\n25: exact 原文 \\ \"\t\r\n26: exact 原文 \\ \"\t\r\n27: exact 原文 \\ \"\t\r\n28: exact 原文 \\ \"\t\r\n29: exact 原文 \\ \"\t\r\n30: exact 原文 \\ \"\t\r\n31: exact 原文 \\ \"\t\r\noriginal"
+        }
+      },
+      {
+        "id": "load",
+        "kind": "load",
+        "label": "LOAD 1",
+        "saveSlot": "1",
+        "source": {
+          "startLine": 3,
+          "endLine": 3
+        },
+        "parseConfidence": 1,
+        "parseWarnings": [],
+        "userEdited": true,
+        "position": {
+          "x": 60,
+          "y": 300
+        }
+      },
+      {
+        "id": "ending",
+        "kind": "ending",
+        "label": "GOOD END",
+        "endingType": "good",
+        "source": {
+          "startLine": 4,
+          "endLine": 4
+        },
+        "parseConfidence": 1,
+        "parseWarnings": [],
+        "userEdited": false,
+        "position": {
+          "x": 80,
+          "y": 400
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "e1",
+        "source": "root",
+        "target": "save",
+        "kind": "progress"
+      },
+      {
+        "id": "e2",
+        "source": "save",
+        "target": "step",
+        "kind": "progress"
+      },
+      {
+        "id": "e3",
+        "source": "step",
+        "target": "ending",
+        "kind": "progress"
+      },
+      {
+        "id": "ref",
+        "source": "load",
+        "target": "save",
+        "kind": "load_reference"
+      }
+    ]
+  },
+  "sessions": [
+    {
+      "id": "session",
+      "name": "第一周目",
+      "currentNodeId": "step",
+      "visitedNodeIds": [
+        "root",
+        "save"
+      ],
+      "chosenEdgeIds": [
+        "e1",
+        "e2"
+      ],
+      "completedEndingNodeIds": [],
+      "history": [
+        {
+          "id": "h1",
+          "type": "start",
+          "nodeId": "root",
+          "timestamp": 1,
+          "checkpoint": {
+            "visitedNodeIds": [
+              "root"
+            ],
+            "chosenEdgeIds": [],
+            "completedEndingNodeIds": []
+          }
+        },
+        {
+          "id": "h2",
+          "type": "advance",
+          "fromNodeId": "root",
+          "toNodeId": "save",
+          "edgeId": "e1",
+          "timestamp": 2
+        },
+        {
+          "id": "h3",
+          "type": "advance",
+          "fromNodeId": "save",
+          "toNodeId": "step",
+          "edgeId": "e2",
+          "timestamp": 3
+        }
+      ],
+      "createdAt": 1,
+      "updatedAt": 3
+    }
+  ],
+  "activeSessionId": "session",
+  "createdAt": 1,
+  "updatedAt": 3
+}

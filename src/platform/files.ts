@@ -1,12 +1,12 @@
-import { invoke } from '@tauri-apps/api/core';
+import { invokeStorage as invoke } from '../storage/native';
 import { open, save } from '@tauri-apps/plugin-dialog';
 import type { GalNaviProject } from '../domain/model';
-import { exportProjectJson, importProjectJson, type ProjectExportOptions } from '../storage/serialization';
+import { exportProjectJson, importProjectJson, MAX_PROJECT_SIZE, type ProjectExportOptions } from '../storage/serialization';
 
 export async function importProjectFromFile(browserFile?: File): Promise<GalNaviProject | undefined> {
   if (!window.__TAURI_INTERNALS__) {
     if (!browserFile) return undefined;
-    if (browserFile.size > 10 * 1024 * 1024) throw new Error('项目文件超过 10 MB 限制');
+    if (browserFile.size > MAX_PROJECT_SIZE) throw new Error('项目文件超过 32 MiB 限制');
     return importProjectJson(await browserFile.text());
   }
   const path = await open({ multiple: false, directory: false, filters: [{ name: 'GalNavi JSON', extensions: ['json'] }] });

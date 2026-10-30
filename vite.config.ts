@@ -11,6 +11,7 @@ export default defineConfig({
   envPrefix: ['VITE_', 'TAURI_'],
   build: { target: 'chrome105', sourcemap: false },
   test: {
+    include: ['tests/**/*.test.{ts,tsx}'],
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     coverage: { reporter: ['text', 'html'] },
