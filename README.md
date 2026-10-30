@@ -4,7 +4,7 @@ GalNavi 是一款面向 Windows 10/11 x64 的本地 Galgame 攻略导航工具�
 
 当前版本：`0.3.0`。
 
-更新内容见 [CHANGELOG](CHANGELOG.md)，本次构建与验证见 [0.3.0 验证记录](docs/release-0.3.0/verification.md)。
+更新内容见 [CHANGELOG](CHANGELOG.md)，本次构建与验证见 [0.3.0 发布前验证](docs/release-0.3.0-2026-10-30/verification.md)。
 
 ## 功能
 
