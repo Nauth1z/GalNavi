@@ -12,7 +12,30 @@ export function buildSourceLineMap(before: string, after: string): Int32Array {
   return buildSourceLocations(before, after).starts;
 }
 
+function countNormalizedLines(text: string): number {
+  let count = 1;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    if (code === 10) count++;
+    else if (code === 13) {
+      count++;
+      if (i + 1 < text.length && text.charCodeAt(i + 1) === 10) i++;
+    }
+  }
+  return count;
+}
+
 function buildSourceLocations(before: string, after: string): LineLocations {
+  // Fast path: identical source text needs no line splitting or diffing.
+  if (before === after) {
+    const count = countNormalizedLines(before);
+    const starts = new Int32Array(count + 1);
+    const ends = new Int32Array(count + 1);
+    const deleted = new Uint8Array(count + 1);
+    for (let i = 1; i <= count; i++) starts[i] = ends[i] = i;
+    return { starts, ends, deleted, replacements: [] };
+  }
+
   const oldLines = lines(before); const newLines = lines(after);
   const starts = new Int32Array(oldLines.length + 1); const ends = new Int32Array(starts.length); const deleted = new Uint8Array(starts.length);
   const result: LineLocations = { starts, ends, deleted, replacements: [] };
@@ -29,31 +52,47 @@ function buildSourceLocations(before: string, after: string): LineLocations {
     if (!m) for (let i = 1; i <= n; i++) deleted[prefix + i] = 1;
     return result;
   }
-  const frontier = new Map<number, number>([[1, 0]]); const trace: Map<number, number>[] = [];
+
+  const maxD = Math.min(n + m, 700);
+  const offset = maxD + 1;
+  const frontier = new Int32Array(2 * maxD + 3);
+  frontier.fill(-1);
+  frontier[1 + offset] = 0;
+  // Compact typed-array trace slices reduce GC and peak memory vs. cloning Map objects.
+  const trace: Int32Array[] = [];
   let work = 0;
-  for (let distance = 0; distance <= Math.min(n + m, 700); distance++) {
-    trace.push(new Map(frontier));
+  for (let distance = 0; distance <= maxD; distance++) {
+    trace.push(frontier.slice(offset - distance - 1, offset + distance + 2));
     for (let diagonal = -distance; diagonal <= distance; diagonal += 2) {
       if (++work > 500000) return result;
-      let x = diagonal === -distance || (diagonal !== distance && (frontier.get(diagonal - 1) ?? -1) < (frontier.get(diagonal + 1) ?? -1))
-        ? frontier.get(diagonal + 1) ?? 0 : (frontier.get(diagonal - 1) ?? 0) + 1;
+      const down = frontier[diagonal + 1 + offset]!;
+      const right = frontier[diagonal - 1 + offset]!;
+      const takeDown = diagonal === -distance || (diagonal !== distance && right < down);
+      let x = takeDown ? (down < 0 ? 0 : down) : (right < 0 ? 1 : right + 1);
       let y = x - diagonal;
       while (x < n && y < m && oldLines[prefix + x] === newLines[prefix + y]) {
         x++; y++; if (++work > 500000) return result;
       }
-      frontier.set(diagonal, x);
+      frontier[diagonal + offset] = x;
       if (x < n || y < m) continue;
       const matches: [number, number][] = [];
       for (let depth = distance; depth >= 0; depth--) {
-        const previous = trace[depth]; const k = x - y;
-        const previousK = k === -depth || (k !== depth && (previous.get(k - 1) ?? -1) < (previous.get(k + 1) ?? -1)) ? k + 1 : k - 1;
-        const previousX = previous.get(previousK) ?? 0; const previousY = previousX - previousK;
+        const previous = trace[depth]!;
+        const base = depth + 1;
+        const k = x - y;
+        const prevLeft = previous[k - 1 + base]!;
+        const prevRight = previous[k + 1 + base]!;
+        const previousK = k === -depth || (k !== depth && prevLeft < prevRight) ? k + 1 : k - 1;
+        const rawPreviousX = previous[previousK + base]!;
+        const previousX = rawPreviousX < 0 ? 0 : rawPreviousX;
+        const previousY = previousX - previousK;
         while (x > previousX && y > previousY) { matches.push([--x, --y]); }
         if (depth) { x = previousX; y = previousY; }
       }
       matches.reverse();
       let oldStart = 0; let newStart = 0;
-      for (const [oldEnd, newEnd] of [...matches, [n, m]]) {
+      for (let idx = 0; idx <= matches.length; idx++) {
+        const [oldEnd, newEnd] = idx < matches.length ? matches[idx]! : [n, m];
         const removed = oldEnd - oldStart; const added = newEnd - newStart;
         // A changed line can still be revisited, including splitting it into
         // several lines. Unequal replacements only map as a complete block.

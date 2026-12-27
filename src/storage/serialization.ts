@@ -1,7 +1,7 @@
-import type { GalNaviProject, GuideDocument } from '../domain/model';
+import type { GalNaviProject, GuideDocument, GuideEdge, GuideNode } from '../domain/model';
 import { CURRENT_SCHEMA_VERSION, ensureHistoricalSourceBaseline, galNaviProjectSchema } from '../domain/model';
 import { createSession, startProgress } from '../domain/progress';
-import { assertLogicalSize, CURRENT_DISK_SCHEMA_VERSION, decodeProjectDto, encodeProjectDto } from './projectCodec';
+import { assertLogicalSize, CURRENT_DISK_SCHEMA_VERSION, decodeProjectDto, encodeProjectDto, utf8ByteLength } from './projectCodec';
 import { LEGACY_PROJECT_SIZE, MAX_PROJECT_SIZE } from './projectLimits';
 export { LEGACY_PROJECT_SIZE, MAX_PROJECT_SIZE } from './projectLimits';
 
@@ -9,6 +9,13 @@ export { LEGACY_PROJECT_SIZE, MAX_PROJECT_SIZE } from './projectLimits';
 // Keep the historical input bound; reserve finite space for these extra copies.
 const readNotices = new WeakMap<GalNaviProject, string>();
 export const projectReadNotice = (project: GalNaviProject): string | undefined => readNotices.get(project);
+
+interface ValidatedGraphIndex {
+  nodesById: Map<string, GuideNode>;
+  edgesById: Map<string, GuideEdge>;
+  endings: Set<string>;
+}
+const validatedGraphCache = new WeakMap<GuideDocument, ValidatedGraphIndex>();
 
 export interface ProjectExportOptions {
   includeProgress?: boolean;
@@ -19,7 +26,7 @@ export function exportProjectJson(project: GalNaviProject, options: ProjectExpor
   const validated = galNaviProjectSchema.parse(exportProject);
   validateIntegrity(validated);
   const contents = JSON.stringify(encodeProjectDto(validated), null, 2);
-  if (new TextEncoder().encode(contents).byteLength > MAX_PROJECT_SIZE) throw new Error('项目文件超过 32 MiB 限制；请精简内容后重试保存');
+  if (utf8ByteLength(contents) > MAX_PROJECT_SIZE) throw new Error('项目文件超过 32 MiB 限制；请精简内容后重试保存');
   return contents;
 }
 
@@ -35,7 +42,7 @@ export function importProjectJson(contents: string): GalNaviProject {
 }
 
 export function readProjectJson(contents: string): { project: GalNaviProject; migrated: boolean; repairs: string[] } {
-  const size = new TextEncoder().encode(contents).byteLength;
+  const size = utf8ByteLength(contents);
   if (size > MAX_PROJECT_SIZE) throw new Error('项目文件超过 32 MiB 限制');
   let candidate: unknown;
   try { candidate = JSON.parse(contents); } catch { throw new Error('项目 JSON 已损坏，无法读取'); }
@@ -61,29 +68,26 @@ export function readProjectJson(contents: string): { project: GalNaviProject; mi
 
 function repairLegacyProgress(project: GalNaviProject, repairs: string[]): GalNaviProject {
   // Structural and identity errors remain fatal even when another session has stale references.
-  validateGraphIntegrity(project.guide);
+  const graphIndex = getValidatedGraphIndex(project.guide);
   const sessionIds = uniqueIds(project.sessions, '会话');
   if (project.activeSessionId !== undefined && !sessionIds.has(project.activeSessionId)) throw new Error('项目结构损坏：活动会话不存在');
   project.sessions.forEach((session) => uniqueIds(session.history, '进度事件'));
-  const nodes = new Set(project.guide.nodes.map((node) => node.id));
-  const edges = new Set(project.guide.edges.map((edge) => edge.id));
-  const endings = new Set(project.guide.nodes.filter((node) => node.kind === 'ending').map((node) => node.id));
   const root = project.guide.nodes.find((node) => node.kind === 'root') ?? project.guide.nodes[0];
   const validateSession = (session: GalNaviProject['sessions'][number]) => validateIntegrity({ ...project, sessions: [session], activeSessionId: undefined });
   const sessions = project.sessions.map((session) => {
     try { validateSession(session); return session; }
     catch (error) { if (!(error instanceof ProgressReferenceError)) throw error; }
     const cleaned = { ...session,
-      visitedNodeIds: session.visitedNodeIds.filter((id) => nodes.has(id)),
-      chosenEdgeIds: session.chosenEdgeIds.filter((id) => edges.has(id)),
-      completedEndingNodeIds: session.completedEndingNodeIds.filter((id) => endings.has(id)),
+      visitedNodeIds: session.visitedNodeIds.filter((id) => graphIndex.nodesById.has(id)),
+      chosenEdgeIds: session.chosenEdgeIds.filter((id) => graphIndex.edgesById.has(id)),
+      completedEndingNodeIds: session.completedEndingNodeIds.filter((id) => graphIndex.endings.has(id)),
     };
     const removed = session.visitedNodeIds.length + session.chosenEdgeIds.length + session.completedEndingNodeIds.length
       - cleaned.visitedNodeIds.length - cleaned.chosenEdgeIds.length - cleaned.completedEndingNodeIds.length;
     let invalidHistory = false;
     try { validateSession({ ...cleaned, currentNodeId: undefined }); }
     catch (error) { if (!(error instanceof ProgressReferenceError)) throw error; invalidHistory = true; }
-    const missingCurrent = session.currentNodeId !== undefined && !nodes.has(session.currentNodeId);
+    const missingCurrent = session.currentNodeId !== undefined && !graphIndex.nodesById.has(session.currentNodeId);
     if (invalidHistory || missingCurrent) {
       cleaned.currentNodeId = missingCurrent ? root?.id : session.currentNodeId;
       cleaned.history = cleaned.currentNodeId === undefined ? [] : [{ id: 'migration-start', type: 'start', nodeId: cleaned.currentNodeId, timestamp: session.updatedAt,
@@ -97,38 +101,66 @@ function repairLegacyProgress(project: GalNaviProject, repairs: string[]): GalNa
 }
 
 function uniqueIds(items: { id: string }[], label: string) {
-    const ids = new Set(items.map((item) => item.id));
-    if (ids.size !== items.length) throw new Error(`项目结构损坏：${label} ID 重复`);
-    return ids;
+  const ids = new Set<string>();
+  for (let i = 0; i < items.length; i++) {
+    const id = items[i]!.id;
+    if (ids.has(id)) throw new Error(`项目结构损坏：${label} ID 重复`);
+    ids.add(id);
+  }
+  return ids;
 }
+
+function getValidatedGraphIndex(guide: GuideDocument): ValidatedGraphIndex {
+  const cached = validatedGraphCache.get(guide);
+  if (cached) return cached;
+  const nodesById = new Map<string, GuideNode>();
+  const endings = new Set<string>();
+  for (let i = 0; i < guide.nodes.length; i++) {
+    const node = guide.nodes[i]!;
+    if (nodesById.has(node.id)) throw new Error('项目结构损坏：节点 ID 重复');
+    nodesById.set(node.id, node);
+    if (node.kind === 'ending') endings.add(node.id);
+  }
+  const edgesById = new Map<string, GuideEdge>();
+  for (let i = 0; i < guide.edges.length; i++) {
+    const edge = guide.edges[i]!;
+    if (edgesById.has(edge.id)) throw new Error('项目结构损坏：连接 ID 重复');
+    if (!nodesById.has(edge.source) || !nodesById.has(edge.target)) throw new Error('项目结构损坏：连接引用不存在的节点');
+    edgesById.set(edge.id, edge);
+  }
+  const result: ValidatedGraphIndex = { nodesById, edgesById, endings };
+  validatedGraphCache.set(guide, result);
+  return result;
+}
+
 export class ProgressReferenceError extends Error {}
 export function validateGraphIntegrity(guide: GuideDocument): void {
-  const nodes = uniqueIds(guide.nodes, '节点'); uniqueIds(guide.edges, '连接');
-  for (const edge of guide.edges) if (!nodes.has(edge.source) || !nodes.has(edge.target)) throw new Error('项目结构损坏：连接引用不存在的节点');
+  getValidatedGraphIndex(guide);
 }
+
 export function validateIntegrity(project: GalNaviProject): void {
-  validateGraphIntegrity(project.guide);
-  const nodes = new Set(project.guide.nodes.map((node) => node.id));
-  const edges = new Set(project.guide.edges.map((edge) => edge.id));
-  const edgesById = new Map(project.guide.edges.map((edge) => [edge.id, edge]));
-  const nodesById = new Map(project.guide.nodes.map((node) => [node.id, node]));
+  const { nodesById, edgesById, endings } = getValidatedGraphIndex(project.guide);
   const sessions = uniqueIds(project.sessions, '会话');
-  const requireNode = (id: string | undefined) => { if (id !== undefined && !nodes.has(id)) throw new ProgressReferenceError('项目结构损坏：进度引用不存在的节点'); };
-  const requireEdge = (id: string) => { if (!edges.has(id)) throw new ProgressReferenceError('项目结构损坏：进度引用不存在的连接'); };
+  const requireNode = (id: string | undefined) => { if (id !== undefined && !nodesById.has(id)) throw new ProgressReferenceError('项目结构损坏：进度引用不存在的节点'); };
+  const requireEdge = (id: string) => { if (!edgesById.has(id)) throw new ProgressReferenceError('项目结构损坏：进度引用不存在的连接'); };
   if (project.activeSessionId !== undefined && !sessions.has(project.activeSessionId)) throw new Error('项目结构损坏：活动会话不存在');
-  const endings = new Set(project.guide.nodes.filter((node) => node.kind === 'ending').map((node) => node.id));
   for (const session of project.sessions) {
     uniqueIds(session.history, '进度事件');
     requireNode(session.currentNodeId);
-    session.visitedNodeIds.forEach(requireNode);
-    session.completedEndingNodeIds.forEach((id) => { if (!endings.has(id)) throw new ProgressReferenceError('项目结构损坏：结局引用无效'); });
-    session.chosenEdgeIds.forEach(requireEdge);
+    for (let i = 0; i < session.visitedNodeIds.length; i++) requireNode(session.visitedNodeIds[i]);
+    for (let i = 0; i < session.completedEndingNodeIds.length; i++) {
+      if (!endings.has(session.completedEndingNodeIds[i]!)) throw new ProgressReferenceError('项目结构损坏：结局引用无效');
+    }
+    for (let i = 0; i < session.chosenEdgeIds.length; i++) requireEdge(session.chosenEdgeIds[i]!);
     for (const event of session.history) {
       if (event.type === 'start') {
         requireNode(event.nodeId);
         if (event.checkpoint) {
-          event.checkpoint.visitedNodeIds.forEach(requireNode); event.checkpoint.chosenEdgeIds.forEach(requireEdge);
-          event.checkpoint.completedEndingNodeIds.forEach((id) => { if (!endings.has(id)) throw new ProgressReferenceError('项目结构损坏：检查点结局引用无效'); });
+          for (let i = 0; i < event.checkpoint.visitedNodeIds.length; i++) requireNode(event.checkpoint.visitedNodeIds[i]);
+          for (let i = 0; i < event.checkpoint.chosenEdgeIds.length; i++) requireEdge(event.checkpoint.chosenEdgeIds[i]!);
+          for (let i = 0; i < event.checkpoint.completedEndingNodeIds.length; i++) {
+            if (!endings.has(event.checkpoint.completedEndingNodeIds[i]!)) throw new ProgressReferenceError('项目结构损坏：检查点结局引用无效');
+          }
         }
       }
       if (event.type === 'advance') {

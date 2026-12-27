@@ -132,6 +132,7 @@ describe('native close save boundary', () => {
     const layoutMock = vi.spyOn(layout, 'layoutGuide').mockImplementationOnce(() => new Promise((resolve) => { release = resolve; }));
     const original = projectRepository.save.bind(projectRepository); const save = vi.spyOn(projectRepository, 'save').mockRejectedValue(new Error('新建失败'));
     render(<NewProjectPanel/>);
+    fireEvent.change(screen.getByPlaceholderText('例如：星灯町全路线'), { target: { value: '重试项目' } });
     fireEvent.change(screen.getByPlaceholderText('在这里粘贴纯文本攻略…'), { target: { value: '原始新建内容' } });
     fireEvent.click(screen.getByRole('button', { name: '创建项目' })); await waitFor(() => expect(release).toBeDefined());
     act(() => f.request()); await act(async () => release(new Map())); await screen.findByRole('dialog', { name: '关闭前保存失败' });

@@ -62,7 +62,11 @@ export function synchronizeSourceContent(previous: GalNaviProject, updated: GalN
     changed.set(node.id, edited); return edited;
   });
   if (!changed.size) return updated;
-  const oldLabels = new Map(previous.guide.nodes.map((node) => [node.id, node.label]));
+  const oldLabels = new Map<string, string>();
+  for (let i = 0; i < previous.guide.nodes.length; i++) {
+    const node = previous.guide.nodes[i]!;
+    if (changed.has(node.id)) oldLabels.set(node.id, node.label);
+  }
   let edgesChanged = false;
   const edges = updated.guide.edges.map((edge) => {
     const target = changed.get(edge.target);

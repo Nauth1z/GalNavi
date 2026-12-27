@@ -19,9 +19,16 @@ export function getMainLayoutGraph(graph: GuideDocument): GuideDocument {
   return { nodes, edges };
 }
 
+let elkInstancePromise: Promise<InstanceType<(typeof import('elkjs/lib/elk.bundled.js'))['default']>> | undefined;
+async function getElk() {
+  if (!elkInstancePromise) {
+    elkInstancePromise = import('elkjs/lib/elk.bundled.js').then(({ default: ELK }) => new ELK());
+  }
+  return elkInstancePromise;
+}
+
 export async function layoutGuide(graph: GuideDocument): Promise<Map<string, NodePosition>> {
-  const { default: ELK } = await import('elkjs/lib/elk.bundled.js');
-  const elk = new ELK();
+  const elk = await getElk();
   const ordered = getMainLayoutGraph(graph);
   const result = await elk.layout({
     id: 'root', layoutOptions: {

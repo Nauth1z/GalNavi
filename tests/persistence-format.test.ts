@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createProject } from '../src/domain/project';
 import { parseGuide } from '../src/parser';
 import { exportProjectJson, importProjectJson } from '../src/storage/serialization';
+import { utf8ByteLength } from '../src/storage/projectCodec';
 import { BrowserProjectRepository, storageNotices } from '../src/storage/repository';
 import healthy from './fixtures/upgrade-020-healthy-schema1.json';
 import { invoke } from '@tauri-apps/api/core';
@@ -81,5 +82,12 @@ describe('schema 3 storage text references', () => {
     expect(JSON.parse(localStorage.getItem(key)!).schemaVersion).toBe(3);
     const future = JSON.stringify({ ...wire(p), schemaVersion: 4 }); localStorage.setItem(key, future); localStorage.setItem(`${key}.bak`, original);
     await expect(repo.get(p.id)).rejects.toThrow('较新版本'); await expect(repo.save(p)).rejects.toThrow('禁止覆盖'); expect(localStorage.getItem(key)).toBe(future);
+  });
+  it('computes exact UTF-8 byte lengths matching TextEncoder across BMP, emoji and lone surrogates', () => {
+    const encoder = new TextEncoder();
+    const samples = ['', 'ascii 123', 'éñΩ', '中文攻略内容\r\nSAVE01', '🎮🌟', '\uD800', '\uDC00', '\uD800x', 'a\uD83D\uDE00\uD83Db'];
+    for (const sample of samples) {
+      expect(utf8ByteLength(sample)).toBe(encoder.encode(sample).byteLength);
+    }
   });
 });

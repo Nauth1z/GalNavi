@@ -1,6 +1,7 @@
 import type { GuideDocument, PlaySession, ProgressEvent } from './model';
 import { stableId, unique } from './model';
 import { getGraphIndex, getOrderedFlowEdges } from './graphOrder';
+import { deriveLoadBranchProjections } from './loadProjection';
 
 export type AdvanceResult =
   | { status: 'advanced' | 'finished'; session: PlaySession }
@@ -19,10 +20,14 @@ export function startProgress(session: PlaySession, nodeId: string, graph: Guide
 }
 
 export function advanceProgress(session: PlaySession, graph: GuideDocument, selectedEdgeId?: string, now = Date.now()): AdvanceResult {
-  const current = graph.nodes.find((node) => node.id === session.currentNodeId);
+  const index = getGraphIndex(graph);
+  const current = session.currentNodeId ? index.nodes.get(session.currentNodeId) : undefined;
   if (!current) throw new Error('当前进度节点不存在');
   const outgoing = getOrderedFlowEdges(graph, current.id);
   if (outgoing.length === 0) {
+    if (current.kind === 'load') {
+      return advanceFromLoadNode(session, graph, current.id, now);
+    }
     return { status: 'finished', session: visit(session, current.id, current.kind === 'ending', now) };
   }
   if (outgoing.length > 1 && !selectedEdgeId) {
@@ -30,7 +35,7 @@ export function advanceProgress(session: PlaySession, graph: GuideDocument, sele
   }
   const edge = selectedEdgeId ? outgoing.find((candidate) => candidate.id === selectedEdgeId) : outgoing[0];
   if (!edge) throw new Error('所选分支不属于当前节点');
-  const target = graph.nodes.find((node) => node.id === edge.target);
+  const target = index.nodes.get(edge.target);
   if (!target) throw new Error('目标节点不存在');
   const base = visit(session, current.id, false, now);
   const event: ProgressEvent = { id: nowId('event', now), type: 'advance', fromNodeId: current.id, toNodeId: target.id, edgeId: edge.id, timestamp: now };
@@ -42,6 +47,41 @@ export function advanceProgress(session: PlaySession, graph: GuideDocument, sele
     history: [...base.history, event], updatedAt: now,
   };
   return { status: 'advanced', session: next };
+}
+
+function advanceFromLoadNode(session: PlaySession, graph: GuideDocument, loadNodeId: string, now: number): AdvanceResult {
+  const index = getGraphIndex(graph);
+  const projection = deriveLoadBranchProjections(graph).find((item) => item.loadNodeId === loadNodeId);
+  if (projection) {
+    const saveNode = index.nodes.get(projection.saveNodeId);
+    const branchEntry = index.nodes.get(projection.branchEntryNodeId);
+    const flowEdge = graph.edges.find((edge) => edge.id === projection.flowEdgeId);
+    if (saveNode?.kind === 'save' && branchEntry && flowEdge && flowEdge.source === saveNode.id && flowEdge.target === branchEntry.id && flowEdge.kind !== 'load_reference') {
+      const loadEvent: ProgressEvent = { id: nowId('load', now), type: 'load', fromNodeId: loadNodeId, saveNodeId: saveNode.id, timestamp: now };
+      const advanceEvent: ProgressEvent = { id: nowId('advance', now), type: 'advance', fromNodeId: saveNode.id, toNodeId: branchEntry.id, edgeId: flowEdge.id, timestamp: now };
+      const visited = unique([...session.visitedNodeIds, loadNodeId, saveNode.id]);
+      const completedEndings = branchEntry.kind === 'ending'
+        ? unique([...session.completedEndingNodeIds, branchEntry.id])
+        : session.completedEndingNodeIds;
+      return {
+        status: 'advanced',
+        session: {
+          ...session,
+          currentNodeId: branchEntry.id,
+          visitedNodeIds: visited,
+          chosenEdgeIds: unique([...session.chosenEdgeIds, flowEdge.id]),
+          completedEndingNodeIds: completedEndings,
+          history: [...session.history, loadEvent, advanceEvent],
+          updatedAt: now,
+        },
+      };
+    }
+  }
+  const refs = (index.outgoing.get(loadNodeId) ?? []).filter((edge) => edge.kind === 'load_reference');
+  if (refs.length === 1 && index.nodes.get(refs[0]!.target)?.kind === 'save') {
+    return { status: 'advanced', session: loadProgress(session, graph, now) };
+  }
+  throw new Error('该 LOAD 节点未绑定有效的 SAVE 存档，无法继续前进；请在编辑模式绑定对应 SAVE');
 }
 
 export function loadProgress(session: PlaySession, graph: GuideDocument, now = Date.now()): PlaySession {
@@ -60,7 +100,15 @@ export function rollbackProgress(session: PlaySession, graph: GuideDocument, now
   if (!actionable) return session;
   // A repaired legacy history starts here; earlier references were unavailable.
   if (actionable.type === 'start' && actionable.checkpoint) return session;
-  const remaining = session.history.slice(0, session.history.lastIndexOf(actionable));
+  const actionableIndex = session.history.lastIndexOf(actionable);
+  const previous = actionableIndex > 0 ? session.history[actionableIndex - 1] : undefined;
+  const isCompoundLoadAdvance =
+    actionable.type === 'advance' &&
+    previous?.type === 'load' &&
+    previous.saveNodeId === actionable.fromNodeId &&
+    previous.timestamp === actionable.timestamp;
+  const cutIndex = isCompoundLoadAdvance ? actionableIndex - 1 : actionableIndex;
+  const remaining = session.history.slice(0, cutIndex);
   const replayed = replayHistory({ ...session, history: remaining }, graph);
   const toNodeId = replayed.currentNodeId ?? '';
   const rollback: ProgressEvent = { id: nowId('event', now), type: 'rollback', toNodeId, timestamp: now };

@@ -1,16 +1,22 @@
-import { AlertTriangle, CircleX, EyeOff, X } from 'lucide-react';
+import { AlertTriangle, CircleX, EyeOff } from 'lucide-react';
+import { useShallow } from 'zustand/react/shallow';
 import type { ParserDiagnostic } from '../domain/model';
+import { sourceLocationMode } from '../domain/model';
 import { useUiStore } from '../stores/uiStore';
 import { useWorkspaceStore } from '../stores/workspaceStore';
-import { sourceLocationMode } from '../domain/model';
+import { Modal } from './Modal';
 
 export function DiagnosticsPanel() {
+  const { diagnosticsOpen, diagnosticFilter } = useUiStore(useShallow((state) => ({
+    diagnosticsOpen: state.diagnosticsOpen,
+    diagnosticFilter: state.diagnosticFilter,
+  })));
   const diagnostics = useWorkspaceStore((state) => state.diagnostics);
   const ignored = useWorkspaceStore((state) => state.ignoredDiagnosticIds);
-  const ignoreDiagnostic = useWorkspaceStore((state) => state.ignoreDiagnostic);
   const locationMode = useWorkspaceStore((state) => state.project ? sourceLocationMode(state.project) : 'current');
-  const { diagnosticsOpen, diagnosticFilter, hideDiagnostics, showDiagnostics, selectNode, setView } = useUiStore();
   if (!diagnosticsOpen) return null;
+  const ignoreDiagnostic = useWorkspaceStore.getState().ignoreDiagnostic;
+  const { hideDiagnostics, showDiagnostics, selectNode, setView } = useUiStore.getState();
   const ignoredSet = new Set(ignored);
   const visible = diagnostics.filter((item) => !ignoredSet.has(item.id));
   const shown = visible.filter((item) => diagnosticFilter === 'all' || item.severity === diagnosticFilter);
@@ -22,12 +28,18 @@ export function DiagnosticsPanel() {
     if (item.sourceRange && useUiStore.getState().focusedLine !== undefined) setView('source'); else if (nodeId) setView('graph');
     hideDiagnostics();
   };
-  return <div className="dialog-backdrop diagnostics-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) hideDiagnostics(); }}>
-    <section className="diagnostics-panel" role="dialog" aria-modal="true" aria-labelledby="diagnostics-title">
-      <header><div><h2 id="diagnostics-title">解析警告与错误</h2><p>点击项目可跳转到对应原文或节点。</p></div><button className="icon-button" aria-label="关闭诊断" onClick={hideDiagnostics}><X size={18}/></button></header>
+  return (
+    <Modal
+      title="解析警告与错误"
+      subtitle="点击项目可跳转到对应原文或节点。"
+      className="diagnostics-panel"
+      backdropClassName="diagnostics-backdrop"
+      closeLabel="关闭诊断"
+      onClose={hideDiagnostics}
+    >
       {locationMode !== 'current' && <p className="source-sync-notice">{locationMode === 'historical' ? '诊断可跳转到上次解析位置；原文与图的关联未经确认，历史行号仅供参考。' : '诊断位置按原文变化调整；已删除或无法确认对应位置时查看原图节点。'}</p>}
       <nav className="diagnostic-filters" aria-label="诊断筛选">
-        <button className={diagnosticFilter === 'all' ? 'active' : ''} onClick={() => showDiagnostics('all')}>全部 {visible.length}</button>
+        <button data-initial-focus className={diagnosticFilter === 'all' ? 'active' : ''} onClick={() => showDiagnostics('all')}>全部 {visible.length}</button>
         <button className={`warning ${diagnosticFilter === 'warning' ? 'active' : ''}`} onClick={() => showDiagnostics('warning')}><AlertTriangle size={14}/>警告 {warnings}</button>
         <button className={`error ${diagnosticFilter === 'error' ? 'active' : ''}`} onClick={() => showDiagnostics('error')}><CircleX size={14}/>错误 {errors}</button>
       </nav>
@@ -38,7 +50,7 @@ export function DiagnosticsPanel() {
         </article>)}
         {shown.length === 0 && <p className="empty-state">当前筛选下没有未忽略的诊断。</p>}
       </div>
-      <footer><span>已忽略 {ignored.length} 条警告；重新解析后恢复。</span><button onClick={hideDiagnostics}>完成</button></footer>
-    </section>
-  </div>;
+      <footer className="diagnostics-footer"><span>已忽略 {ignored.length} 条警告；重新解析后恢复。</span><button onClick={hideDiagnostics}>完成</button></footer>
+    </Modal>
+  );
 }

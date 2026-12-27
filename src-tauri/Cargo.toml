@@ -1,6 +1,6 @@
 [package]
 name = "galnavi"
-version = "0.3.0"
+version = "0.3.1"
 description = "Galgame 攻略路线导航器"
 authors = ["GalNavi contributors"]
 edition = "2021"

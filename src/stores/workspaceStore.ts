@@ -61,15 +61,23 @@ const resetSessions = (project: GalNaviProject, guide: GuideDocument) => project
 });
 const restore = (project: GalNaviProject, saved: GraphSnapshot): GalNaviProject => {
   const restored = { ...project, guide: saved.guide, diagnostics: saved.diagnostics, ignoredDiagnosticIds: saved.ignoredDiagnosticIds, sessions: saved.restoreProgress ? saved.sessions : project.sessions, activeSessionId: saved.restoreProgress ? saved.activeSessionId : project.activeSessionId, source: { ...project.source, parsedRawText: saved.parsedRawText, historicalRawText: saved.historicalRawText } };
-  try { validateIntegrity(restored); } catch (error) { if (!(error instanceof ProgressReferenceError)) throw error; restored.sessions = resetSessions(restored, restored.guide); validateIntegrity(restored); useUiStore.getState().setError('恢复图结构影响了当前游玩引用，进度已重置到起点。'); }
+  try { validateIntegrity(restored); } catch (error) { if (!(error instanceof ProgressReferenceError)) throw error; restored.sessions = resetSessions(restored, restored.guide); validateIntegrity(restored); useUiStore.getState().setNotice('恢复图结构影响了当前游玩引用，进度已重置到起点。', 'warning'); }
   return synchronizeSourceContent({ ...restored, source: { ...restored.source, rawText: saved.rawText } }, restored);
 };
 let lastEdit: { id: string; at: number } | undefined;
 const boundedHistory = (history: GraphSnapshot[], item: GraphSnapshot) => {
   const entries = [...history, item].slice(-100);
-  // Structural sharing helps, but large graphs/history still need a finite budget.
+  // Structural sharing helps, but large graphs and distinct large rawText copies still need a finite budget.
   let weight = 0;
-  return entries.reverse().filter((entry, index) => { weight += entry.guide.nodes.length + entry.guide.edges.length + entry.sessions.reduce((n, s) => n + s.history.length, 0); return index === 0 || weight < 250000; }).reverse();
+  const seenTexts = new Set<string>();
+  return entries.reverse().filter((entry, index) => {
+    weight += entry.guide.nodes.length + entry.guide.edges.length + entry.sessions.reduce((n, s) => n + s.history.length, 0);
+    if (entry.rawText.length > 4096 && !seenTexts.has(entry.rawText)) {
+      seenTexts.add(entry.rawText);
+      weight += Math.ceil(entry.rawText.length / 512);
+    }
+    return index === 0 || weight < 250000;
+  }).reverse();
 };
 
 const activeSession = (project: GalNaviProject) => project.sessions.find((item) => item.id === project.activeSessionId) ?? project.sessions[0];
@@ -87,7 +95,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     lastEdit = undefined;
     set({ project, diagnostics: diagnostics ?? project.diagnostics ?? validateGraph(project.guide), ignoredDiagnosticIds: project.ignoredDiagnosticIds ?? [], pendingBranchEdgeIds: [], saving: status.status === 'saving', saveStatus: status.status, saveError: status.error, guideHistory: [], guideFuture: [] });
     const ui = useUiStore.getState();
-    if (migrationNotice) ui.setError(migrationNotice);
+    if (migrationNotice) ui.setNotice(migrationNotice, 'warning');
     ui.setGraphMode('edit');
     ui.selectNode();
     requestCurrentProjectFocus(project);
@@ -118,7 +126,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     try { validateIntegrity(candidate); } catch (error) {
       if (!(error instanceof ProgressReferenceError)) { useUiStore.getState().setError(error instanceof Error ? error.message : '路线图结构无效'); return; }
       candidate.sessions = resetSessions(project, guide); progressReset = true;
-      useUiStore.getState().setError('图结构修改影响了游玩引用，进度已重置到起点；撤销可恢复图及进度。');
+      useUiStore.getState().setNotice('图结构修改影响了游玩引用，进度已重置到起点；撤销可恢复图及进度。', 'warning');
     }
     set((state) => ({ guideHistory: boundedHistory(state.guideHistory, snapshot({ ...project, diagnostics: state.diagnostics, ignoredDiagnosticIds: state.ignoredDiagnosticIds }, progressReset)), guideFuture: [], pendingBranchEdgeIds: [] }));
     await get().commit(candidate, diagnostics);

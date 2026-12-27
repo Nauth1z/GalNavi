@@ -2,9 +2,9 @@
 
 GalNavi 是一款面向 Windows 10/11 x64 的本地 Galgame 攻略导航工具。它把粘贴或导入的纯文本攻略解析为带语义连接的流程图，并以路线图和带行号原文两种方式显示。路线图同时承担攻略浏览、路线选择和游玩推进。项目、人工修正和游玩进度均保存在本机，不需要账号、API Key 或网络服务。
 
-当前版本：`0.3.0`。
+当前版本：`0.3.1`。
 
-更新内容见 [CHANGELOG](CHANGELOG.md)，本次构建与验证见 [0.3.0 发布前验证](docs/release-0.3.0-2026-10-30/verification.md)。
+更新内容见 [CHANGELOG](CHANGELOG.md)，本次构建与验证见 [0.3.1 构建验证](docs/release-0.3.1-2026-12-27/verification.md)。
 
 ## 功能
 
@@ -31,7 +31,7 @@ GalNavi 是一款面向 Windows 10/11 x64 的本地 Galgame 攻略导航工具�
 运行以下 NSIS 安装程序：
 
 ```text
-src-tauri/target/release/bundle/nsis/GalNavi_0.3.0_x64-setup.exe
+src-tauri/target/release/bundle/nsis/GalNavi_0.3.1_x64-setup.exe
 ```
 
 安装程序未进行商业代码签名。Windows SmartScreen 可能显示“未知发布者”，这是个人开发版本的预期行为。请只运行自己构建或从可信来源取得的安装程序。
